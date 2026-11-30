@@ -84,6 +84,7 @@ import {
   PROVISIONAL_RENDER_GROUND_HEIGHT_FRACTION,
   PROVISIONAL_RENDER_TREE_BASELINE_FRACTION,
   PROVISIONAL_RENDER_TRUNK_COLOR,
+  PROVISIONAL_RENDER_FROND_COLOR,
   PROVISIONAL_RENDER_TRUNK_DEAD_COLOR,
   PROVISIONAL_RENDER_BRANCH_COLOR,
   PROVISIONAL_RENDER_DAMAGE_MARKER_COLOR,
@@ -739,6 +740,23 @@ export class CanvasTreeRenderer implements TreeRenderer {
       ctx.moveTo(seg.x0, seg.y0);
       ctx.lineTo(seg.x1 + offsetX, seg.y1);
       ctx.stroke();
+    }
+
+    // ----- Palm fronds (W66) -----
+    // Radiating stems from the trunk apex to each frond-tip leaf slot. Only
+    // palms have fronds (struct.fronds is empty otherwise); drawn under the
+    // leaves. Fronds sway at canopy amplitude (palms sway conspicuously in the
+    // wind) — a single canopy-level sway applied to every frond tip.
+    if (struct.fronds.length > 0) {
+      const frondSwayX = struct.stump ? 0 : Math.sin(swayPhase + 1) * swayAmplitude;
+      ctx.strokeStyle = PROVISIONAL_RENDER_FROND_COLOR;
+      for (const f of struct.fronds) {
+        ctx.lineWidth = f.diameter;
+        ctx.beginPath();
+        ctx.moveTo(f.x0, f.y0);
+        ctx.lineTo(f.x1 + frondSwayX, f.y1);
+        ctx.stroke();
+      }
     }
     ctx.restore();
 

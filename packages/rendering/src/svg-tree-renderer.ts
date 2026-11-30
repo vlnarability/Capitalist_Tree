@@ -24,6 +24,7 @@ import {
   seasonalFoliageColorHex,
   leafSizeForTier,
   TRUNK_COLOR,
+  FROND_COLOR,
   SKY_COLOR,
   GROUND_COLOR,
 } from './render-colors.js';
@@ -176,6 +177,17 @@ export class SvgTreeRenderer implements TreeRenderer {
       const sw = Math.max(1, b.diameter * 0.8);
       parts.push(
         `<line x1="${fmt(b.x0)}" y1="${fmt(b.y0)}" x2="${fmt(b.x1)}" y2="${fmt(b.y1)}" stroke="${TRUNK_COLOR}" stroke-width="${fmt(sw)}" stroke-linecap="round"/>`,
+      );
+    }
+
+    // Palm fronds (W66) — radiating stems from the trunk apex to each frond-tip
+    // leaf slot. Only palms have fronds (broadleaf/conifer fronds=[]); drawn
+    // under the leaf circles so the tips sit on top, giving the palm its
+    // distinct silhouette vs the broadleaf/conifer leaf-blob.
+    for (const f of layout.fronds) {
+      const sw = Math.max(0.8, f.diameter * 0.8);
+      parts.push(
+        `<line x1="${fmt(f.x0)}" y1="${fmt(f.y0)}" x2="${fmt(f.x1)}" y2="${fmt(f.y1)}" stroke="${FROND_COLOR}" stroke-width="${fmt(sw)}" stroke-linecap="round"/>`,
       );
     }
 

@@ -68,6 +68,23 @@ export interface DamageMarkerPlacement {
   readonly type: string;
 }
 
+/** A pre-computed palm frond stem (W66). One per palm leaf slot — runs from
+ * the trunk apex (the canopy center, where `centerYAboveTrunkTop=0` places it
+ * at the trunk top) to the frond tip (coincident with a leaf slot). Only palms
+ * produce fronds; broadleaf / conifer / stumps have an empty `fronds` array.
+ * Rendered as a thin radiating stem under the leaf cluster, giving the palm
+ * its distinct silhouette vs the broadleaf/conifer leaf-blob. */
+export interface FrondSegment {
+  /** Start point — the trunk apex (canvas px, origin top-left). */
+  readonly x0: number;
+  readonly y0: number;
+  /** End point — the frond tip, coincident with a leaf slot (canvas px). */
+  readonly x1: number;
+  readonly y1: number;
+  /** Stem diameter in px (thin — ~15% of the trunk diameter, min 0.8). */
+  readonly diameter: number;
+}
+
 /**
  * Pre-computed tree layout (recomputed only when the structural signature
  * changes). The drawing backend caches this + paints it each frame.
@@ -77,6 +94,8 @@ export interface TreeLayout {
   readonly branches: readonly BranchSegment[];
   readonly leafSlots: readonly LeafSlot[];
   readonly damageMarkers: readonly DamageMarkerPlacement[];
+  /** Palm frond stems (W66) — empty for broadleaf/conifer/stumps. */
+  readonly fronds: readonly FrondSegment[];
   /** True when the tree is dead (alive=false) — renderer draws a stump only. */
   readonly stump: boolean;
   /** Trunk base (canvas px, origin top-left). */
@@ -269,6 +288,7 @@ export function buildTreeLayout(
       branches: [stump],
       leafSlots: [],
       damageMarkers: [], // Damage markers are not drawn on a stump.
+      fronds: [], // Stumps have no frond crown.
       stump: true,
       baseX,
       baseY,
@@ -417,11 +437,40 @@ export function buildTreeLayout(
     });
   }
 
+  // W66: palm frond stems — a bounded, evenly-spaced set radiating from the
+  // trunk apex across the lower semicircle (the frond crown). Decoupled from
+  // the leaf slots (which cluster as leaflets filling the fan region): a real
+  // palm has a bounded frond count (~14 live fronds), not one stem per leaflet,
+  // so the silhouette reads as distinct radiating fronds rather than a dense
+  // disc. Count scales with foliageDensity (a sparse palm has fewer fronds).
+  // Broadleaf / conifer / stumps get no fronds (empty).
+  const fronds: FrondSegment[] = [];
+  if (tree.speciesShape === 'palm') {
+    const frondCount = Math.max(4, Math.round(14 * densityFactor));
+    const frondDiameter = Math.max(0.8, trunkDiameterPx * 0.15);
+    for (let i = 0; i < frondCount; i++) {
+      // fanTheta sweeps 0..π — the lower semicircle (sin ≥ 0 → downward fronds).
+      const fanTheta = (i / Math.max(1, frondCount - 1)) * Math.PI;
+      // Slight per-frond length variety (0.82..1.0 × radius) so the crown isn't
+      // a perfect semicircle — deterministic (no rng) so it's cache-stable.
+      const lenFactor = 0.82 + 0.18 * (((i * 7) % 3) / 2);
+      const fanR = geo.radiusX * lenFactor;
+      fronds.push({
+        x0: canopyCenterX,
+        y0: canopyCenterY,
+        x1: canopyCenterX + Math.cos(fanTheta) * fanR,
+        y1: canopyCenterY + Math.sin(fanTheta) * fanR,
+        diameter: frondDiameter,
+      });
+    }
+  }
+
   return {
     signature,
     branches,
     leafSlots,
     damageMarkers,
+    fronds,
     stump: false,
     baseX,
     baseY,

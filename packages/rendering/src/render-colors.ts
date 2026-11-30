@@ -14,6 +14,7 @@ import {
   PROVISIONAL_RENDER_FOLIAGE_AUTUMN_COLOR,
   PROVISIONAL_RENDER_FOLIAGE_WINTER_COLOR,
   PROVISIONAL_RENDER_TRUNK_COLOR,
+  PROVISIONAL_RENDER_FROND_COLOR,
   PROVISIONAL_RENDER_SKY_DAY_TOP,
   PROVISIONAL_RENDER_GRASS_COLOR,
   PROVISIONAL_RENDER_LEAF_TIER0_SIZE_PX,
@@ -23,6 +24,8 @@ import {
 
 /** Trunk / branch stroke color (brown). */
 export const TRUNK_COLOR = PROVISIONAL_RENDER_TRUNK_COLOR;
+/** Palm frond stem color (W66 — dark green, distinct from trunk + foliage). */
+export const FROND_COLOR = PROVISIONAL_RENDER_FROND_COLOR;
 /** Sky background color (day blue). */
 export const SKY_COLOR = PROVISIONAL_RENDER_SKY_DAY_TOP;
 /** Ground color (grass green). */

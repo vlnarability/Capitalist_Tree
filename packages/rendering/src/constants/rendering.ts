@@ -286,6 +286,12 @@ export const PROVISIONAL_RENDER_FOLIAGE_AUTUMN_COLOR = '#d97942';
 // draw no foliage in winter)
 export const PROVISIONAL_RENDER_FOLIAGE_WINTER_COLOR = '#9bb3c8';
 
+// W66 — palm frond stem color. A dark green distinct from the trunk brown
+// (#5a3a1f) + the seasonal foliage greens, so the radiating frond structure
+// reads against the sky + canopy. Palms keep fronds year-round (no seasonal
+// drop), so this is a fixed color (not the seasonal foliage lookup).
+export const PROVISIONAL_RENDER_FROND_COLOR = '#2f6b2f';
+
 // PROVISIONAL (GDD §13.4: Tree Visualization — leaf condition)
 //
 // Hex tint applied to leaves when foliageCondition drops below the stressed

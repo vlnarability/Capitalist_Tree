@@ -20,6 +20,8 @@ import {
   buildTreeRenderData,
   buildEnvironmentRenderData,
   CanvasTreeRenderer,
+  buildTreeLayout,
+  treeStructureSignature,
 } from '../src/index.js';
 import { ALL_SPECIES } from '@capitalist-tree/content';
 import { baseTree, baseWorld, baseClock } from './_helpers.js';
@@ -134,6 +136,75 @@ describe('W63 — CanvasTreeRenderer renders each shape without throwing', () =>
     const renderer = new CanvasTreeRenderer({ canvas: makeMockCanvas() });
     expect(() => renderer.render(palmData, buildEnvBase(), 16)).not.toThrow();
     renderer.dispose();
+  });
+});
+
+describe('W66 — palm frond stems (layout.fronds)', () => {
+  // Build a cached layout for a tree at a fixed viewport (deterministic — the
+  // LCG is seeded from the structural signature, so the same tree → same fronds).
+  function layoutFor(
+    speciesId: string,
+    opts: { alive?: boolean; currentLeaves?: number; leafCapacity?: number } = {},
+  ): ReturnType<typeof buildTreeLayout> {
+    const tree = buildTreeRenderData(
+      baseTree({
+        speciesId,
+        alive: opts.alive ?? true,
+        foliage: {
+          currentLeaves: opts.currentLeaves ?? 2050,
+          leafCapacity: opts.leafCapacity ?? 2050,
+        },
+      }),
+      { season: 'summer' },
+    );
+    const sig = treeStructureSignature(tree, 600, 480);
+    return buildTreeLayout(tree, 600, 480, sig);
+  }
+
+  it('palm produces a bounded, evenly-spaced frond crown (4..14 fronds)', () => {
+    const layout = layoutFor('species:date-palm');
+    expect(layout.fronds.length).toBeGreaterThanOrEqual(4);
+    expect(layout.fronds.length).toBeLessThanOrEqual(14);
+  });
+
+  it('every palm frond originates from the same apex point (the trunk top)', () => {
+    const layout = layoutFor('species:date-palm');
+    expect(layout.fronds.length).toBeGreaterThan(0);
+    const apexX = layout.fronds[0].x0;
+    const apexY = layout.fronds[0].y0;
+    for (const f of layout.fronds) {
+      expect(f.x0).toBe(apexX);
+      expect(f.y0).toBe(apexY);
+    }
+  });
+
+  it('palm fronds radiate downward (every tip is at or below the apex)', () => {
+    // fanTheta ∈ [0, π] → sin ≥ 0 → y1 ≥ apexY (canvas y grows downward).
+    const layout = layoutFor('species:date-palm');
+    const apexY = layout.fronds[0].y0;
+    for (const f of layout.fronds) {
+      expect(f.y1).toBeGreaterThanOrEqual(apexY);
+    }
+  });
+
+  it('broadleaf + conifer produce NO fronds (fronds are palm-only)', () => {
+    expect(layoutFor('species:white-oak').fronds).toEqual([]); // broadleaf-round
+    expect(layoutFor('species:southern-beech').fronds).toEqual([]); // broadleaf-oval
+    expect(layoutFor('species:eastern-hemlock').fronds).toEqual([]); // conical
+  });
+
+  it('a dead palm stump produces NO fronds', () => {
+    const layout = layoutFor('species:date-palm', { alive: false });
+    expect(layout.stump).toBe(true);
+    expect(layout.fronds).toEqual([]);
+  });
+
+  it('full foliage yields the max frond count (14); sparse yields the min (4)', () => {
+    const full = layoutFor('species:date-palm', { currentLeaves: 2050, leafCapacity: 2050 });
+    const sparse = layoutFor('species:date-palm', { currentLeaves: 205, leafCapacity: 2050 });
+    expect(full.fronds.length).toBe(14); // round(14 * 1.0)
+    expect(sparse.fronds.length).toBe(4); // max(4, round(14 * 0.1)) = max(4, 1)
+    expect(sparse.fronds.length).toBeLessThan(full.fronds.length);
   });
 });
 

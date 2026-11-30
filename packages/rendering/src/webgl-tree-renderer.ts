@@ -22,7 +22,7 @@ import type {
 } from './types.js';
 import { buildTreeLayout, treeStructureSignature } from './tree-layout.js';
 import type { TreeLayout } from './tree-layout.js';
-import { seasonalFoliageColorHex, TRUNK_COLOR, SKY_COLOR } from './render-colors.js';
+import { seasonalFoliageColorHex, TRUNK_COLOR, FROND_COLOR, SKY_COLOR } from './render-colors.js';
 import {
   PROVISIONAL_RENDER_WEBGL_TARGET_KIND,
   PROVISIONAL_RENDER_CANVAS_DEFAULT_WIDTH_PX,
@@ -238,6 +238,10 @@ export class WebGlTreeRenderer implements TreeRenderer {
    * [x, y, r, g, b] per vertex, 2 vertices per branch segment for LINES). */
   private _buildBranchBuffer(gl: WebGLRenderingContext, layout: TreeLayout): WebGLBuffer | null {
     const [r, g, b] = hexToRgb01(TRUNK_COLOR);
+    // W66: palm frond stems share this buffer — per-vertex colors are
+    // interleaved, so trunk (brown) + fronds (dark green) render in one LINES
+    // draw call.
+    const [fr, fg, fb] = hexToRgb01(FROND_COLOR);
     const data: number[] = [];
     for (const seg of layout.branches) {
       // Vertex 1.
@@ -245,7 +249,12 @@ export class WebGlTreeRenderer implements TreeRenderer {
       // Vertex 2.
       data.push(pxToClip(seg.x1, this._width), pxToClipY(seg.y1, this._height), r, g, b);
     }
-    this._branchVertexCount = layout.branches.length * 2;
+    // W66: palm frond stems (apex → frond tip), appended with the frond color.
+    for (const f of layout.fronds) {
+      data.push(pxToClip(f.x0, this._width), pxToClipY(f.y0, this._height), fr, fg, fb);
+      data.push(pxToClip(f.x1, this._width), pxToClipY(f.y1, this._height), fr, fg, fb);
+    }
+    this._branchVertexCount = (layout.branches.length + layout.fronds.length) * 2;
     return this._uploadBuffer(gl, new Float32Array(data));
   }
 

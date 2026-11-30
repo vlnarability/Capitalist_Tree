@@ -20,6 +20,7 @@ import {
   buildEnvironmentRenderData,
 } from '../src/index.js';
 import { baseTree, baseWorld, baseClock } from './_helpers.js';
+import { FROND_COLOR } from '../src/render-colors.js';
 import type { TreeRenderData, EnvironmentRenderData } from '../src/index.js';
 
 // ----------------------------------------------------------------------------
@@ -105,16 +106,30 @@ describe('W64 — SvgTreeRenderer', () => {
     expect(container.innerHTML).toContain('<circle'); // leaves
   });
 
-  it('renders a distinct palm silhouette (frond fan, no broad branches)', () => {
+  it('renders a distinct palm silhouette (trunk + radiating frond stems, W66)', () => {
     const container = makeMockContainer();
     const r = new SvgTreeRenderer({ container });
     const { tree, env } = makeRenderData('species:date-palm', 'summer');
     r.render(tree, env, 16);
-    // Palm has branchDepth=0 → only the trunk segment (1 <line> for the trunk).
+    // Palm has branchDepth=0 → 1 trunk branch segment. W66 adds the frond
+    // crown: ~14 evenly-spaced stems radiating from the apex. So the <line>
+    // count is now 1 (trunk) + N fronds (> 1 total), not the old trunk-only 1.
     const lineCount = (container.innerHTML.match(/<line/g) || []).length;
-    expect(lineCount).toBe(1);
-    // Leaves are still drawn (the frond crown).
+    expect(lineCount).toBeGreaterThan(1);
+    // The frond stems use the distinct FROND_COLOR (dark green) stroke — the
+    // palm render branch.
+    expect(container.innerHTML).toContain(`stroke="${FROND_COLOR}"`);
+    // Leaves are still drawn (the frond crown's leaflets).
     expect(container.innerHTML).toContain('<circle');
+  });
+
+  it('broadleaf trees have NO frond stems (fronds are palm-only, W66)', () => {
+    const container = makeMockContainer();
+    const r = new SvgTreeRenderer({ container });
+    const { tree, env } = makeRenderData('species:white-oak', 'summer');
+    r.render(tree, env, 16);
+    // Broadleaf branches use the trunk color; the frond color never appears.
+    expect(container.innerHTML).not.toContain(`stroke="${FROND_COLOR}"`);
   });
 
   it('winter-bare trees draw branches but no leaves', () => {

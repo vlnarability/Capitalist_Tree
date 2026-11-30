@@ -179,8 +179,21 @@ Match by *description*, not number:
       Effort M.
 - [ ] **W67** cosmetic catalog + Packs 2-N (Pack 1 done `1b7a0d1`; catalog
       infra + Packs 2-N unimplemented). Effort L.
-- [ ] **W66** palm render type (declared `types.ts:55`, no renderer branch,
-      P6+ tropics). Effort S-M.
+- [x] **W66** palm render type. **DONE 2026-11-30** — the palm (`SpeciesForm
+      'palm'`, used by `species:date-palm`) had layout geometry (W63: fan leaf
+      slots, no branches) but the renderers drew it as a generic leaf-blob (no
+      frond stems). Added a `FrondSegment` type + `TreeLayout.fronds` field — a
+      bounded, evenly-spaced set (~14, scales with `foliageDensity`) radiating
+      from the trunk apex across the lower semicircle (the frond crown),
+      palm-only (empty for broadleaf/conifer/stumps). All three visual renderers
+      now render `layout.fronds` with a distinct `FROND_COLOR` (`#2f6b2f`, dark
+      green): SVG `<line>`, Canvas stroked stems (canopy-amplitude sway), + WebGL
+      (appended to the branch buffer with per-vertex color — one LINES draw).
+      The headless renderer is a no-op (unchanged). New layout tests assert palm
+      fronds exist + originate at one apex + radiate downward + scale with
+      density; broadleaf/conifer/stump have none. Updated the W64 SVG palm test
+      (line count is now > 1, not 1). rendering 151 ✓.
+      P6+ tropics. Effort S-M.
 - [x] **W64** SVG renderer. **DONE 2026-11-26** — the factory threw "future
       phase" for `kind: 'svg'`. W64 ships `SvgTreeRenderer` (renders the tree as
       SVG markup — `<line>` branches, `<circle>` leaves, sky/ground rects — into a
@@ -295,6 +308,12 @@ persists rich metadata. See the per-item checkboxes above.
   strings, common button chrome, settings sections, deeper panels/speed, tree-
   status, money, + severity labels. New tests assert full locale coverage (no
   fallback) + no key-set drift. content 31 ✓.
+- 2026-11-30 — W66 palm render type: added `TreeLayout.fronds` (palm-only,
+  ~14 evenly-spaced stems radiating from the apex) + a `FROND_COLOR` constant.
+  All three visual renderers (SVG/Canvas/WebGL) now render the frond crown with
+  the distinct dark-green color; broadleaf/conifer/stumps have empty fronds.
+  New layout tests (palm fronds exist, single apex, downward, density-scaled;
+  others empty) + updated the W64 SVG palm line-count test. rendering 151 ✓.
 
 **Phase A complete (2026-11-25):** W72, W57, W60, W77, W76, W79, W78 all
 resolved. The only true launch-gate (W72 warn-vs-block re-review) is decided —
