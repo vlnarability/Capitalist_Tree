@@ -11,9 +11,13 @@
  *
  * This is a starter set — it covers the top-level UI surface (app title, tabs,
  * dashboard panels, common speed controls, core actions) the ui.md §13/§14
- * describes. Deeper strings (every notification message, every business type
- * name) are added incrementally; the `t()` fallback ensures nothing breaks
- * while translations are incomplete.
+ * describes. W69 expanded it with deeper UI chrome: the axe + audio feature
+ * strings, common button labels, settings sections, tree-status / money /
+ * severity labels — all populated across the three locales (en/zh-CN/es) so
+ * nothing in the expanded chrome relies on the English fallback. Dynamic
+ * notification messages (with parameters) + every business type name remain
+ * incremental; the `t()` fallback ensures nothing breaks while those are
+ * incomplete.
  */
 
 /** Supported locales (BCP-47 style tags). */
@@ -32,7 +36,7 @@ export const LOCALE_DISPLAY_NAMES: Readonly<Record<Locale, string>> = {
   es: 'Español',
 };
 
-/** Translation keys — a starter set covering the top-level UI surface. */
+/** Translation keys — the UI chrome surface (W69 expanded the deeper strings). */
 export type TranslationKey =
   | 'app.title'
   | 'tab.dashboard'
@@ -48,9 +52,15 @@ export type TranslationKey =
   | 'panel.resources'
   | 'panel.weather'
   | 'panel.speed'
+  | 'panel.inventory'
+  | 'panel.tools'
+  | 'panel.audio'
   | 'speed.pause'
   | 'speed.play'
   | 'speed.fastForward'
+  | 'speed.slow'
+  | 'speed.normal'
+  | 'speed.fast'
   | 'action.harvest'
   | 'action.purchase'
   | 'action.applyWater'
@@ -58,8 +68,38 @@ export type TranslationKey =
   | 'action.restructureOwnership'
   | 'action.importCommodity'
   | 'action.exportCommodity'
+  | 'action.buyTool'
+  | 'action.cutDownTree'
+  | 'tool.axe'
+  | 'tree.alive'
+  | 'tree.dead'
+  | 'tree.health'
+  | 'tree.stress'
+  | 'tree.age'
+  | 'tree.species'
+  | 'money.balance'
+  | 'money.income'
+  | 'money.expense'
+  | 'money.timber'
+  | 'severity.info'
+  | 'severity.warning'
+  | 'severity.critical'
+  | 'audio.ambient'
+  | 'audio.sfx'
+  | 'audio.volume'
+  | 'audio.mute'
+  | 'settings.language'
+  | 'settings.gameplay'
+  | 'settings.audio'
   | 'common.settings'
-  | 'common.credits';
+  | 'common.credits'
+  | 'common.ok'
+  | 'common.cancel'
+  | 'common.close'
+  | 'common.save'
+  | 'common.confirm'
+  | 'common.loading'
+  | 'common.back';
 
 /** The translation dictionary: locale → key → string. */
 export const TRANSLATIONS: Readonly<Record<Locale, Partial<Record<TranslationKey, string>>>> = {
@@ -90,6 +130,43 @@ export const TRANSLATIONS: Readonly<Record<Locale, Partial<Record<TranslationKey
     'action.exportCommodity': 'Export',
     'common.settings': 'Settings',
     'common.credits': 'Credits',
+    // W69 deeper strings — axe, audio, common chrome, tree/money/severity.
+    'panel.inventory': 'Inventory',
+    'panel.tools': 'Tools',
+    'panel.audio': 'Audio',
+    'speed.slow': 'Slow',
+    'speed.normal': 'Normal',
+    'speed.fast': 'Fast',
+    'action.buyTool': 'Buy Tool',
+    'action.cutDownTree': 'Cut Down Tree',
+    'tool.axe': 'Axe',
+    'tree.alive': 'Alive',
+    'tree.dead': 'Dead',
+    'tree.health': 'Health',
+    'tree.stress': 'Stress',
+    'tree.age': 'Age',
+    'tree.species': 'Species',
+    'money.balance': 'Balance',
+    'money.income': 'Income',
+    'money.expense': 'Expense',
+    'money.timber': 'Timber',
+    'severity.info': 'Info',
+    'severity.warning': 'Warning',
+    'severity.critical': 'Critical',
+    'audio.ambient': 'Ambient',
+    'audio.sfx': 'Sound Effects',
+    'audio.volume': 'Volume',
+    'audio.mute': 'Mute',
+    'settings.language': 'Language',
+    'settings.gameplay': 'Gameplay',
+    'settings.audio': 'Audio',
+    'common.ok': 'OK',
+    'common.cancel': 'Cancel',
+    'common.close': 'Close',
+    'common.save': 'Save',
+    'common.confirm': 'Confirm',
+    'common.loading': 'Loading...',
+    'common.back': 'Back',
   },
   'zh-CN': {
     'app.title': '资本之树',
@@ -118,6 +195,43 @@ export const TRANSLATIONS: Readonly<Record<Locale, Partial<Record<TranslationKey
     'action.exportCommodity': '出口',
     'common.settings': '设置',
     'common.credits': '致谢',
+    // W69 deeper strings — axe, audio, common chrome, tree/money/severity.
+    'panel.inventory': '库存',
+    'panel.tools': '工具',
+    'panel.audio': '音频',
+    'speed.slow': '慢速',
+    'speed.normal': '正常',
+    'speed.fast': '快速',
+    'action.buyTool': '购买工具',
+    'action.cutDownTree': '砍伐树木',
+    'tool.axe': '斧头',
+    'tree.alive': '存活',
+    'tree.dead': '枯死',
+    'tree.health': '健康',
+    'tree.stress': '压力',
+    'tree.age': '树龄',
+    'tree.species': '树种',
+    'money.balance': '余额',
+    'money.income': '收入',
+    'money.expense': '支出',
+    'money.timber': '木材',
+    'severity.info': '信息',
+    'severity.warning': '警告',
+    'severity.critical': '危急',
+    'audio.ambient': '环境音',
+    'audio.sfx': '音效',
+    'audio.volume': '音量',
+    'audio.mute': '静音',
+    'settings.language': '语言',
+    'settings.gameplay': '游戏',
+    'settings.audio': '音频',
+    'common.ok': '确定',
+    'common.cancel': '取消',
+    'common.close': '关闭',
+    'common.save': '保存',
+    'common.confirm': '确认',
+    'common.loading': '加载中...',
+    'common.back': '返回',
   },
   es: {
     'app.title': 'Árbol Capitalista',
@@ -146,6 +260,43 @@ export const TRANSLATIONS: Readonly<Record<Locale, Partial<Record<TranslationKey
     'action.exportCommodity': 'Exportar',
     'common.settings': 'Ajustes',
     'common.credits': 'Créditos',
+    // W69 deeper strings — axe, audio, common chrome, tree/money/severity.
+    'panel.inventory': 'Inventario',
+    'panel.tools': 'Herramientas',
+    'panel.audio': 'Audio',
+    'speed.slow': 'Lento',
+    'speed.normal': 'Normal',
+    'speed.fast': 'Rápido',
+    'action.buyTool': 'Comprar Herramienta',
+    'action.cutDownTree': 'Talar Árbol',
+    'tool.axe': 'Hacha',
+    'tree.alive': 'Vivo',
+    'tree.dead': 'Muerto',
+    'tree.health': 'Salud',
+    'tree.stress': 'Estrés',
+    'tree.age': 'Edad',
+    'tree.species': 'Especie',
+    'money.balance': 'Saldo',
+    'money.income': 'Ingresos',
+    'money.expense': 'Gasto',
+    'money.timber': 'Madera',
+    'severity.info': 'Info',
+    'severity.warning': 'Advertencia',
+    'severity.critical': 'Crítico',
+    'audio.ambient': 'Ambiente',
+    'audio.sfx': 'Efectos de Sonido',
+    'audio.volume': 'Volumen',
+    'audio.mute': 'Silenciar',
+    'settings.language': 'Idioma',
+    'settings.gameplay': 'Jugabilidad',
+    'settings.audio': 'Audio',
+    'common.ok': 'Aceptar',
+    'common.cancel': 'Cancelar',
+    'common.close': 'Cerrar',
+    'common.save': 'Guardar',
+    'common.confirm': 'Confirmar',
+    'common.loading': 'Cargando...',
+    'common.back': 'Volver',
   },
 };
 

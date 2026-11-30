@@ -162,7 +162,20 @@ Match by *description*, not number:
       success → `sfx:notify`, cut-down-tree warnings (no-axe / cut-dead-tree)
       → `sfx:error`. +12 tests; sim suite 1272 ✓.
       Effort M.
-- [ ] **W69** i18n deeper strings + locales (en/zh-CN/es, UI chrome only).
+- [x] **W69** i18n deeper strings + locales. **DONE 2026-11-30** — expanded the
+      i18n translation table from 25 starter keys to 61, all populated across
+      the three locales (en/zh-CN/es, UI chrome only — no dynamic notification
+      messages). Added the axe feature strings (`action.buyTool`,
+      `action.cutDownTree`, `tool.axe`), the W68 audio strings (`audio.ambient`/
+      `sfx`/`volume`/`mute` + `settings.audio`), common button chrome
+      (`common.ok`/`cancel`/`close`/`save`/`confirm`/`loading`/`back`), settings
+      sections (`settings.language`/`gameplay`/`audio`), deeper panels
+      (`panel.inventory`/`tools`/`audio`) + speed (`speed.slow`/`normal`/`fast`),
+      tree-status (`tree.alive`/`dead`/`health`/`stress`/`age`/`species`), money
+      (`money.balance`/`income`/`expense`/`timber`), + severity labels
+      (`severity.info`/`warning`/`critical`). New tests assert every key is
+      present in all three locale tables (no fallback) + the key sets match
+      (no drift). content 31 ✓.
       Effort M.
 - [ ] **W67** cosmetic catalog + Packs 2-N (Pack 1 done `1b7a0d1`; catalog
       infra + Packs 2-N unimplemented). Effort L.
@@ -277,6 +290,11 @@ persists rich metadata. See the per-item checkboxes above.
   content registry + `play-sound` SimulationEvent + `HeadlessAudioPlayer` stub.
   Wired play-sound into the axe actions (buy→purchase, cut-success→notify,
   cut-warnings→error). +12 tests; sim 1272 ✓.
+- 2026-11-30 — W69 i18n deeper strings: expanded the translation table 25 → 61
+  keys, all populated across en/zh-CN/es (UI chrome only). Added axe + W68 audio
+  strings, common button chrome, settings sections, deeper panels/speed, tree-
+  status, money, + severity labels. New tests assert full locale coverage (no
+  fallback) + no key-set drift. content 31 ✓.
 
 **Phase A complete (2026-11-25):** W72, W57, W60, W77, W76, W79, W78 all
 resolved. The only true launch-gate (W72 warn-vs-block re-review) is decided —
