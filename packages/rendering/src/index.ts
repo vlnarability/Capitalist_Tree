@@ -85,6 +85,11 @@ export type { WebGlTreeRendererOptions, WebGlLike } from './webgl-tree-renderer.
 // W64/W65 — shared layout + color helpers (extracted from the Canvas renderer
 // so all three drawing backends paint the same geometry).
 export { buildTreeLayout, treeStructureSignature, canopyGeometryForShape } from './tree-layout.js';
+
+// W67 (GAP-28) — cosmetic catalog: types + registry + pure logic. Lives in the
+// rendering package (sim-safe — the simulation never imports rendering, so
+// cosmetic data can never reach the engine; DR-3 / rule 6).
+export * from './cosmetics/index.js';
 export type {
   TreeLayout,
   BranchSegment,

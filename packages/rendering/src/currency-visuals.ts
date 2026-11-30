@@ -22,6 +22,8 @@
  *   1. leaf-banknote — default, US-dollar-style green banknote leaves.
  *   2. gold-leaf     — premium gold-foil leaves (cosmetic only).
  *   3. euro-leaf     — Euro-style blue/violet banknote leaves.
+ * W67 (GAP-28 Pack 2 — The Forest Collection) adds a fourth:
+ *   4. botanical-engraving — ornate engraved banknotes, botanical illustrations.
  *
  * All values here are @provisional per GDD §14 ("Final monetization model"
  * is unresolved) and GDD §17 ("starting currency and initial living
@@ -94,12 +96,36 @@ export const EURO_LEAF: CurrencyVisual = {
 };
 
 /**
+ * Botanical Engraving cosmetic (W67 — GAP-28 Pack 2, The Forest Collection §2).
+ * Ornate engraved banknotes with botanical illustrations + leaf-pattern borders
+ * — an alternative denomination artwork, NOT an upgrade (DR-3: the default
+ * currency remains attractive on its own). Visual-only — selecting it does NOT
+ * change the underlying monetary value (the sim's bigint balances are
+ * untouched — rule 6). `id = 'currency:botanical-engraving'` is a distinct
+ * cosmetic id; denomination tiers mirror leaf-dollar (1/5/25 minor) so it is a
+ * visual sibling, not a different currency.
+ */
+export const BOTANICAL_ENGRAVING: CurrencyVisual = {
+  id: 'currency:botanical-engraving',
+  name: 'Botanical Engraving',
+  symbol: '❦',
+  denominations: [
+    { valueMinor: '1', label: '❦0.01', leafTier: 0 },
+    { valueMinor: '5', label: '❦0.05', leafTier: 1 },
+    { valueMinor: '25', label: '❦0.25', leafTier: 2 },
+  ],
+  banknoteTheme: 'botanical-engraving',
+  leafAppearance: 'engraved-leaf',
+};
+
+/**
  * All currency visuals shipped by P4a. Add new cosmetics here in later phases.
  */
 export const ALL_CURRENCY_VISUALS: readonly CurrencyVisual[] = [
   LEAF_BANKNOTE,
   GOLD_LEAF,
   EURO_LEAF,
+  BOTANICAL_ENGRAVING,
 ];
 
 /**

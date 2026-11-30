@@ -54,6 +54,23 @@ body {
 }
 
 /*
+ * W67 (GAP-28) — Woodland UI cosmetic theme overlay. Selected via the cosmetic
+ * catalog's 'ui' category (`data-cosmetic-theme="woodland"` on <html>, stamped
+ * by `useCosmeticTheme`). Composes with the score-driven aesthetic — it does
+ * NOT override the `--ct-*` palette vars (those are set inline by
+ * `useAestheticTheme` and would win the cascade); instead it layers a warm
+ * forest-tinted background gradient over the parchment base. An alternative,
+ * not an upgrade (DR-3 / GAP-28 §C).
+ */
+[data-cosmetic-theme="woodland"] body {
+  background-image:
+    radial-gradient(120% 80% at 50% 0%, rgba(58, 139, 58, 0.12), transparent 60%),
+    radial-gradient(100% 60% at 50% 100%, rgba(139, 111, 47, 0.10), transparent 70%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+/*
  * Paper grain — two soft radial stains + faint horizontal ledger rules. The
  * stain color follows `--ct-ink`, so it shifts with the theme: faint steel
  * stains on concrete at the brutalist end, ink stains on parchment at the

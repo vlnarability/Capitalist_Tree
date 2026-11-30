@@ -33,6 +33,7 @@ export interface SoundDefinition {
 
 import {
   FOREST_AMBIENT,
+  FOREST_MORNING_AMBIENT,
   PURCHASE_SFX,
   NOTIFY_SFX,
   ERROR_SFX,
@@ -40,6 +41,7 @@ import {
 
 export {
   FOREST_AMBIENT,
+  FOREST_MORNING_AMBIENT,
   PURCHASE_SFX,
   NOTIFY_SFX,
   ERROR_SFX,
@@ -48,6 +50,7 @@ export {
 /** All known sounds, flat. Add new sounds here + export above. */
 export const SOUNDS: readonly SoundDefinition[] = Object.freeze([
   FOREST_AMBIENT,
+  FOREST_MORNING_AMBIENT,
   PURCHASE_SFX,
   NOTIFY_SFX,
   ERROR_SFX,

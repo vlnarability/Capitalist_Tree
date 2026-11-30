@@ -66,12 +66,14 @@ import {
 import {
   buildTreeRenderData,
   buildEnvironmentRenderData,
+  resolveCurrencyVisual,
   type LeafHit,
 } from '@capitalist-tree/rendering';
 import { findSpeciesById } from '@capitalist-tree/content';
 import type { GameConfig } from '@capitalist-tree/shared';
 import { useSimulationLoop } from '../hooks/useSimulationLoop';
 import { useAestheticTheme } from '../hooks/useAestheticTheme';
+import { useCosmeticTheme } from '../hooks/useCosmeticTheme';
 import { useGameStore, selectSustainabilityScore, rehydrateUiPrefs } from '../stores/game-store';
 import { canopyDensityScale } from '../lib/aesthetic/geometry';
 import { createBrowserStorage } from '../lib/persistence';
@@ -138,6 +140,10 @@ export default function HomePage(): ReactElement {
   // sustainability score. Writes the --ct-* CSS vars + --ct-steward + font tier
   // onto <html>. Mount once at the page root; no-op during SSR / pre-boot.
   useAestheticTheme();
+  // W67 (GAP-28) — apply the selected UI cosmetic theme (e.g. Woodland) by
+  // stamping `data-cosmetic-theme` on <html>. Composes with useAestheticTheme
+  // (a discrete attribute overlay; does not fight the score-driven --ct-* vars).
+  useCosmeticTheme();
 
   // Narrow subscriptions: only the slices needed to build TreeView's props.
   // Each selector returns a sub-slice reference; Zustand re-renders this page
@@ -153,6 +159,13 @@ export default function HomePage(): ReactElement {
   // `treeRenderData` below (sparse at exploitation, full at sustainability).
   // Primitive int (null pre-boot) → re-renders only when the score changes.
   const aestheticScore = useGameStore(selectSustainabilityScore);
+  // W67 (GAP-28) — the selected currency cosmetic flows to the renderer. The
+  // picker sets `ui.selectedCurrencyId`; this resolves it to a CurrencyVisual
+  // + passes it to <TreeView> so the engraved/gold/euro cosmetic actually
+  // paints. Previously the production page omitted the `currency` prop, so the
+  // selection never reached the renderer (only the dev sandbox wired it).
+  const selectedCurrencyId = useGameStore((s) => s.ui.selectedCurrencyId);
+  const currency = resolveCurrencyVisual(selectedCurrencyId);
 
   // TreeView tint: derived from the tree's condition tier (Healthy/Stressed/
   // Critical/Dead). Reads `originalTree.alive` + `originalTree.stress` only.
@@ -421,6 +434,7 @@ export default function HomePage(): ReactElement {
               <TreeView
                 tree={treeRenderData}
                 environment={environmentRenderData}
+                currency={currency}
                 className="block w-full"
                 onHarvest={onTreeClick}
               />

@@ -281,9 +281,10 @@ describe('buildTreeRenderData', () => {
 // ----------------------------------------------------------------------------
 
 describe('CurrencyVisual data', () => {
-  it('ALL_CURRENCY_VISUALS contains exactly 3 cosmetics (P4a scope)', () => {
-    expect(ALL_CURRENCY_VISUALS).toHaveLength(3);
+  it('ALL_CURRENCY_VISUALS contains exactly 4 cosmetics (P4a 3 + W67 Botanical Engraving)', () => {
+    expect(ALL_CURRENCY_VISUALS).toHaveLength(4);
     expect(ALL_CURRENCY_VISUALS.map((c) => c.id).sort()).toEqual([
+      'currency:botanical-engraving',
       'currency:euro-leaf',
       'currency:gold-leaf',
       'currency:leaf-dollar',

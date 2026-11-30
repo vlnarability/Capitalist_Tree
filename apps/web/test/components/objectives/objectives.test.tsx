@@ -66,7 +66,7 @@ describe('ObjectivesPanel (DR-8)', () => {
     const withCompleted = freshState({
       eventState: {
         ...freshState().eventState,
-        objectives: { completed: ['generational-legacy'] },
+        objectives: { completed: ['generational-legacy'], details: {} },
       },
     });
     publish(withCompleted);

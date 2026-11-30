@@ -177,8 +177,29 @@ Match by *description*, not number:
       present in all three locale tables (no fallback) + the key sets match
       (no drift). content 31 ✓.
       Effort M.
-- [ ] **W67** cosmetic catalog + Packs 2-N (Pack 1 done `1b7a0d1`; catalog
-      infra + Packs 2-N unimplemented). Effort L.
+- [x] **W67** cosmetic catalog + Packs 2-N. **DONE 2026-11-30** — built the
+      GAP-28 cosmetic catalog infrastructure (Phase 1) + registered Packs 1–3
+      (Pack 1 particle flourishes, already shipped `1b7a0d1`, now catalog-listed;
+      Pack 2 The Forest Collection; Pack 3 Rare Materials). Catalog lives in
+      `packages/rendering/src/cosmetics/` (sim-safe — the simulation never
+      imports rendering, so cosmetic data can never reach the engine; DR-3 /
+      rule 6): `CosmeticDefinition` / `CosmeticState` types, the
+      `COSMETIC_CATALOG` registry (8 entries across 5 categories), + pure logic
+      (`getCosmeticById`, `isOwned`, `isUnlocked`, `selectCosmetic`,
+      `ownCosmetic`, …). Pack 2 ships real content: a 4th `CurrencyVisual`
+      (Botanical Engraving) + a 2nd ambient `SoundDefinition` (Forest Morning) +
+      a Woodland UI theme. Web integration: a `cosmetic` slice on `GameUiState`
+      (`selectCosmetic` / `ownCosmetic` mutators, persisted to localStorage) +
+      `CosmeticCatalogPanel` in SettingsModal (owned/locked/select per category)
+      + `useCosmeticTheme` hook (`data-cosmetic-theme` attribute → Woodland CSS
+      overlay in globals.css) + fixed the production bug where the selected
+      currency cosmetic never reached `<TreeView>` (now wired via
+      `resolveCurrencyVisual`). Tests: catalog logic 17 ✓ (cross-registry
+      resolution — every currency/audio entry points at a real visual/sound),
+      cosmetic store + panel 11 ✓. Drive-by: fixed a pre-existing W74 test
+      fixture (`objectives.details` missing). content 31 ✓, rendering 168 ✓,
+      web 566 ✓.
+      Effort L.
 - [x] **W66** palm render type. **DONE 2026-11-30** — the palm (`SpeciesForm
       'palm'`, used by `species:date-palm`) had layout geometry (W63: fan leaf
       slots, no branches) but the renderers drew it as a generic leaf-blob (no
@@ -314,6 +335,15 @@ persists rich metadata. See the per-item checkboxes above.
   the distinct dark-green color; broadleaf/conifer/stumps have empty fronds.
   New layout tests (palm fronds exist, single apex, downward, density-scaled;
   others empty) + updated the W64 SVG palm line-count test. rendering 151 ✓.
+- 2026-11-30 — W67 cosmetic catalog + Packs 2-N (GAP-28): catalog infrastructure
+  in `packages/rendering/src/cosmetics/` (CosmeticDefinition/CosmeticState +
+  COSMETIC_CATALOG registry + pure logic) + Packs 1–3 registered (particle
+  flourishes, The Forest Collection, Rare Materials). Pack 2 ships a 4th
+  CurrencyVisual (Botanical Engraving), a 2nd ambient sound (Forest Morning), +
+  a Woodland UI theme. Web: `cosmetic` store slice + persistence,
+  `CosmeticCatalogPanel` in SettingsModal, `useCosmeticTheme` hook + Woodland
+  CSS overlay, + fixed the production TreeView currency-prop gap. Catalog logic
+  17 ✓ + cosmetic store/panel 11 ✓; content 31 ✓, rendering 168 ✓, web 566 ✓.
 
 **Phase A complete (2026-11-25):** W72, W57, W60, W77, W76, W79, W78 all
 resolved. The only true launch-gate (W72 warn-vs-block re-review) is decided —

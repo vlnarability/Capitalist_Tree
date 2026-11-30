@@ -88,6 +88,15 @@ import type {
 } from '@capitalist-tree/shared';
 import { Locale, DEFAULT_LOCALE } from '@capitalist-tree/content';
 import {
+  type CosmeticCategory,
+  type CosmeticState,
+  defaultCosmeticState,
+  selectCosmetic as selectCosmeticInState,
+  ownCosmetic as ownCosmeticInState,
+  getCosmeticById,
+  findCurrencyVisual,
+} from '@capitalist-tree/rendering';
+import {
   PROVISIONAL_UI_DEFAULT_CURRENCY_VISUAL_ID,
   PROVISIONAL_UI_DEFAULT_TAB,
   PROVISIONAL_UI_MAX_EVENT_LOG,
@@ -173,12 +182,14 @@ export interface UiNotification {
  */
 export type ThemeOverride = 'auto' | 'brutalist' | 'neutral' | 'floral';
 
-/** localStorage keys for the persisted UI prefs (W55). */
+/** localStorage keys for the persisted UI prefs (W55; W67 adds currency + cosmetic). */
 const UI_PREF_KEYS = {
   muted: 'ct-audio-muted',
   locale: 'ct-locale',
   reducedMotion: 'ct-reduced-motion',
   theme: 'ct-theme',
+  currency: 'ct-currency',
+  cosmetic: 'ct-cosmetic',
 } as const;
 
 /** SSR-safe localStorage read helper. Returns `null` if unavailable / missing. */
@@ -282,6 +293,16 @@ export interface GameUiState {
    * localStorage (`ct-theme`). UI-only — NOT part of the saved GameState.
    */
   readonly themeOverride: ThemeOverride;
+  /**
+   * W67 (GAP-28) — the player's cosmetic state: one selection per non-currency
+   * category (ui / audio / tree / environment / …) + the set of owned cosmetic
+   * ids. Currency selection lives in `selectedCurrencyId` (above) — it predates
+   * the catalog + stays wired to the existing picker/renderer path. Pure data;
+   * persisted to localStorage (`ct-cosmetic`) so selections survive reload.
+   * UI-only — NOT part of the saved GameState (cosmetics are presentation,
+   * never simulation; DR-3 / rule 6).
+   */
+  readonly cosmetic: CosmeticState;
 }
 
 /**
@@ -320,6 +341,16 @@ export interface GameStoreState {
   setMuted: (muted: boolean) => void;
   /** W55 (Settings) — set the theme override. UI mutator only (rule 6). */
   setTheme: (mode: ThemeOverride) => void;
+  /**
+   * W67 (GAP-28) — select a cosmetic for a category. For `currency`, delegates
+   * to `setCurrencyCosmetic` (the existing wiring); for other categories, sets
+   * `ui.cosmetic.selections[category]`. No-op if the cosmetic is locked (the
+   * pure logic guards). UI mutator only — `simState` unchanged (rule 6).
+   * Persisted to localStorage (`ct-cosmetic`).
+   */
+  selectCosmetic: (category: CosmeticCategory, id: string) => void;
+  /** W67 (GAP-28) — grant ownership of a cosmetic (e.g. on achievement). */
+  ownCosmetic: (id: string) => void;
   pushNotification: (n: Omit<UiNotification, 'id' | 'createdAtMs'>) => UiNotification;
   dismissNotification: (id: string) => void;
   clearNotifications: () => void;
@@ -473,6 +504,7 @@ export function initialGameUiState(): GameUiState {
     catchUpProgress: null,
     muted: true,
     themeOverride: 'auto',
+    cosmetic: defaultCosmeticState(),
   };
 }
 
@@ -617,8 +649,10 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   setSelectedTab: (tab) =>
     set((s) => ({ ui: { ...s.ui, selectedTab: tab } })),
 
-  setCurrencyCosmetic: (currencyId) =>
-    set((s) => ({ ui: { ...s.ui, selectedCurrencyId: currencyId } })),
+  setCurrencyCosmetic: (currencyId) => {
+    writePref(UI_PREF_KEYS.currency, currencyId);
+    set((s) => ({ ui: { ...s.ui, selectedCurrencyId: currencyId } }));
+  },
 
   /** P13-C — set the UI locale. UI mutator only; `simState` unchanged (rule 6).
    *  W55: persisted to localStorage (`ct-locale`) so the pref survives reload. */
@@ -650,6 +684,38 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   setTheme: (mode) => {
     writePref(UI_PREF_KEYS.theme, mode);
     set((s) => ({ ui: { ...s.ui, themeOverride: mode } }));
+  },
+
+  /**
+   * W67 (GAP-28) — select a cosmetic for a category. `currency` delegates to
+   * `setCurrencyCosmetic` (existing wiring); other categories update
+   * `ui.cosmetic.selections[category]` via the pure catalog logic (which
+   * no-ops when the cosmetic is locked). Persisted to localStorage.
+   */
+  selectCosmetic: (category, id) => {
+    if (category === 'currency') {
+      // The catalog id (`cosmetic:currency-*`) resolves to the CurrencyVisual id
+      // via the entry's `assets.currencyVisualId`; that is what setCurrencyCosmetic
+      // + selectedCurrencyId store (the existing wiring predates the catalog).
+      const def = getCosmeticById(id);
+      const visualId = def?.assets.currencyVisualId;
+      if (visualId) get().setCurrencyCosmetic(visualId);
+      return;
+    }
+    const current = get().ui.cosmetic;
+    const next = selectCosmeticInState(current, category, id);
+    if (next === current) return; // no-op: locked or unknown — don't persist.
+    writePref(UI_PREF_KEYS.cosmetic, JSON.stringify(next));
+    set((s) => ({ ui: { ...s.ui, cosmetic: next } }));
+  },
+
+  /** W67 (GAP-28) — grant ownership of a cosmetic (idempotent). Persisted. */
+  ownCosmetic: (id) => {
+    const current = get().ui.cosmetic;
+    const next = ownCosmeticInState(current, id);
+    if (next === current) return; // already owned.
+    writePref(UI_PREF_KEYS.cosmetic, JSON.stringify(next));
+    set((s) => ({ ui: { ...s.ui, cosmetic: next } }));
   },
 
   pushNotification: (n) => {
@@ -761,6 +827,25 @@ export function rehydrateUiPrefs(): void {
     themePref === 'floral'
   ) {
     store.setTheme(themePref);
+  }
+  // Currency cosmetic (W67): only accept a known CurrencyVisual id, so a stale
+  // or corrupted pref never sets an unknown currency.
+  const currencyPref = readPref(UI_PREF_KEYS.currency);
+  if (currencyPref && findCurrencyVisual(currencyPref)) {
+    store.setCurrencyCosmetic(currencyPref);
+  }
+  // Cosmetic state (W67): selections + owned ids, persisted as JSON. Shape-
+  // checked; malformed JSON is ignored (defaults stand).
+  const cosmeticPref = readPref(UI_PREF_KEYS.cosmetic);
+  if (cosmeticPref) {
+    try {
+      const parsed = JSON.parse(cosmeticPref) as CosmeticState;
+      if (parsed && parsed.selections && Array.isArray(parsed.ownedCosmeticIds)) {
+        useGameStore.setState((s) => ({ ui: { ...s.ui, cosmetic: parsed } }));
+      }
+    } catch {
+      // Malformed JSON — ignore, keep defaults.
+    }
   }
 }
 

@@ -34,6 +34,7 @@ import {
 } from '@capitalist-tree/content';
 import { useGameStore, type ThemeOverride } from '../../stores/game-store';
 import { Button } from '../common/Button';
+import { CosmeticCatalogPanel } from '../cosmetics/CosmeticCatalogPanel';
 
 export interface SettingsModalProps {
   /** Whether the modal is open. Returns `null` when false. */
@@ -247,6 +248,10 @@ export function SettingsModal({
               Auto follows your sustainability score. Override to lock a look.
             </p>
           </section>
+
+          {/* Cosmetics (W67 — GAP-28 catalog browser). Lists every shipped
+              cosmetic by category with select / locked state. */}
+          <CosmeticCatalogPanel />
         </div>
 
         <div className="mt-6 flex justify-end">
