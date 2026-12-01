@@ -385,6 +385,16 @@ work. Ordered by dependency/risk.
       add-on — needs its own focused pass + an inventory-acquisition path
       (buy-water or collect-rainwater) so the player can actually obtain water
       items first.
+      **Findings (Q9.4, investigated 2026-12-01):** no current fractional-loss
+      site — the `interestRate` is set in `monetaryPolicy` but NOT actively
+      applied (no per-tick interest accrual), + the only `Math.floor` candidate
+      (`authority.ts:179` `growableMaxTotal`) is a CAP recomputed fresh each call
+      from `BASE_CAP × growthFactor^years` (and `BASE_CAP` is `null` until W58b
+      activates), so flooring loses nothing. The production-side fractional
+      output is already carried by `business.inventory` (sub-day output
+      accumulates to a whole unit before sale). Q9.4 is a DEFERRED concern — it
+      matters only when per-tick interest accrual (or similar fractional accrual)
+      is added; revisit then + add a carry-accumulator field at the accrual site.
 - [ ] **W92** Tier 2 cosmetic line — environment/background skins (Q4.1:
       time-of-day moods + biome backdrops), then tree skins. Reuses the W67
       catalog infra. Deferred Phase 4 cosmetics stay gated on commercial release
