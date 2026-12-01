@@ -1067,3 +1067,162 @@ These decisions are recorded here + used to update the development roadmap
 - **DR-6** (RNG fork versioning) + **DR-7** (Zod 4) + **DR-9** (regression
   tests) added as new implementation items.
 - **DR-8** (objectives) confirmed in P11 scope — verify completeness.
+
+---
+
+## DR-14: Design-decision sweep — accepted defaults + qualifications (2026-12-01)
+
+**Context.** A full audit (2026-12-01) surfaced 62 open design decisions across
+16 topics — provisional constants awaiting promotion, deferred modeling
+refinements (the R-P\* carry-forwards), scope questions in GAP-17/31/28, + the
+W51/W52 aesthetic queue. Each was phrased as an answerable question with a
+recommended default. The user reviewed the full set, accepted **all recommended
+defaults across Tiers 1–4 (50 decisions)** + confirmed the **12 verify-resolved
+items (Tier 5)**, with three binding qualifications recorded below. This DR is
+the formal record of that accepted set; it resolves the open queue so
+implementation proceeds without another broad design round. It does not
+introduce new design — it closes the existing one.
+
+**Three binding qualifications.**
+
+1. **Q7.1 — stochastic progression deferred, but RNG stream isolation is a
+   separate concern.** Deferring stochastic progression mechanics (random
+   research breakthroughs, per-tick trait mutations) keeps progression
+   deterministic. This does **not** abandon deterministic RNG stream isolation
+   (DR-6) as an architectural improvement — those are independent decisions.
+   Progression stays deterministic; the DR-6 fork-versioning work proceeds on
+   its own merit regardless of whether stochastic progression ever arrives.
+2. **Q1.1 / Q1.2 — the 100yr validation run is a true prerequisite, not
+   equivalent to the 5yr/25yr legs.** The DR-1 balance/economy constants +
+   the `moneySupplyGrowth` growable cap remain provisional + gated **until**
+   the on-demand 100yr extrapolation runner
+   (`_w57-long-horizon-100yr.test.ts`, ~45min, `DR1_HORIZON_YEARS=100`)
+   executes + passes. The existing 5yr design-promise bot + 25yr stability
+   leg are necessary but not sufficient. This is a launch-gate (ROADMAP W82).
+3. **Tier 5 — verify-resolved is code-based, not doc-based.** The 12
+   "claimed-resolved" items were re-verified against the actual codebase +
+   tests, not the review docs. Result: **10 VERIFIED, 1 PARTIAL, 1
+   NOT-VERIFIED.** Both exceptions are reconciled this turn (W83 doc fix,
+   W84 test) — see "Tier 5 verification" below.
+
+**Accepted defaults — Tier 1: scope / mechanics (16 items).** These bound what
+the game is; each closes a scope question.
+
+- **Climate (Q2.1, Q2.3):** the Köppen zone is **fixed for the lifetime of the
+  save** (no decade-scale zone re-derivation — the `climateShiftHook` drifts
+  temps but the zone code stays). **Native-only planting** — the
+  per-species climate-suitability score remains a decision/display lever, not a
+  growth multiplier (non-native/imported species are not plantable). [GAP-17]
+- **Analytics (Q3.1):** **no external analytics adapter**; the local-only
+  collector (DR-13) suffices. An external adapter is gated on commercial
+  release + a separate privacy DR (consent, data minimization, retention,
+  hosting). [GAP-31, DR-13]
+- **Cosmetics (Q4.1, Q4.2, Q4.3):** the next cosmetic line is
+  **environment/background skins** (time-of-day moods + biome backdrops —
+  highest player-visible value, reuses rendering infra), then tree skins;
+  decorations/ending-commemorations defer until GAP-36's ending screen. **No
+  paid cosmetics** — the catalog supports the concept but processes no
+  purchases; gate on commercial release. **Extra save slots tied to payment are
+  FORBIDDEN** (DR-3 spirit — pay-to-convenience); save slots stay free +
+  unlimited. [GAP-28, DR-12]
+- **Multi-tree (Q6.1, Q6.2):** **single-original-tree + prestige-reset** —
+  seeds grant genetic-legacy prestige points only, no offspring grove. The
+  `sell-tree` handler for non-original trees stays a `throw`
+  (`TreeSaleNotImplementedError`) — there are no non-originals to sell.
+  [MASTER-REVIEW P12-B]
+- **Stochastic mechanics (Q7.1, Q8.1, Q9.1):** progression, environment, +
+  business all **stay deterministic**. The RNG forks for these three systems
+  remain deferred (see qualification 1 — DR-6 proceeds independently).
+- **Modeling depth (Q8.2, Q9.2, Q9.6, Q10.3, Q12.2):** **do not** extend the
+  `EnvironmentalImpact` schema with CH4/N2O/aerosol emission channels (keep the
+  6 gameplay-relevant channels); **no** inter-business payables/receivables
+  ledger (the demand-injection backstop stands in); **no** `market:minerals`
+  intermediates market (minerals stay B2B vertical-integration); **keep markets
+  global** (no regional markets); **no** multi-tree WebGL backend.
+
+**Accepted defaults — Tier 2: provisional-constant promotion (10 batches).**
+Promote the **current values** of the local `@provisional` constants to shared
+`decided.ts` (drop the provisional framing) — a mechanical move + re-export
+with **no value change**; retune after playtest. **Exception:** the DR-1
+balance/economy constants + the `moneySupplyGrowth` cap stay provisional until
+the 100yr run passes (qualification 2). Items: Q7.5 (achievement thresholds),
+Q7.6 (`prestigeMultiplier`), Q8.4 (`daylightFactor` proxy — keep the proxy,
+promote as-is), Q9.5 (`BUSINESS_VALUATION_INTERVAL_SECONDS`), Q14.1–Q14.4
+(regional drift / policy reaction / climate-feedback / market tuning
+constants), Q5.5 (canopy scale curve → **piecewise**: 1.0 for score ≥6, lerp
+only below — a value change, scheduled as code work W85), Q12.1 (rendering
+provisionals). Scheduled as ROADMAP Phase E (W85) — the first promotion lands
+the convention for the rest.
+
+**Accepted defaults — Tier 3: modeling refinements (25 items).** Split into
+"do now" (small, safe — this turn) + "schedule" (larger lifts — ROADMAP Phase E).
+
+*Do now (this turn):* Q2.6 (unify `events/random.ts` `seasonFromDay` to the
+120-day game year — W86); Q12.4 (drop the stale "P4c environment+currency
+refinements (TBD)" tracker — W87).
+
+*Schedule (ROADMAP Phase E):* Q7.2 (wire research-unlock gating on
+equipment/business capabilities); Q7.3 (add a real cumulative-extraction
+ledger — the `totalSinks` proxy is misleading); Q7.4 (add a sliding-window
+stability check for the Natural Balance achievement); Q8.6 (add a dedicated
+`insufficient-energy` automation reason); Q8.7 (model slow-release fertilizer
+— the field exists but all fertilizer is immediately bioavailable); Q8.8
+(verify soil pH/compaction/microbial — MASTER-REVIEW claims modeled, code may
+still stub); Q9.3 (add per-input `consumptionRatios` — currently flat 1:1);
+Q9.4 (add fractional accumulators for sub-minor-unit accrual); Q9.7 (add
+severance on employee lay-off); Q10.1 (wire `apply-water`/`apply-fertilizer`
+to consume from `inventory.items` — currently a no-op on inventory); Q10.2
+(switch the inflation index to CPI-weighted, not uniform); Q11.1 (wire in-step
+events through `SystemContext` — event-triggered policies always fire
+`condition-not-met`); Q11.3 (add a `landUse` accumulator for `landDisturbance`);
+Q11.5 (derive `resourceConsumption` at `purchase-equipment` so automations
+pre-check inventory); Q12.3 (verify W55 closed the dynamic screen-reader
+description; build if not); Q13.2 (add auto-dismiss for non-actionable
+notifications); Q15.1 (build the Page Visibility sim-pause proactively — the
+preferred race mitigation regardless of WARN/BLOCK; BLOCK stays for launch);
+Q5.2 (build smokestacks/sun/haze in the tree scene — visible sustainability
+feedback).
+
+*Deferred by design (stays in Phase D):* Q11.2 (persist `rngStreams.automation`
+— lands with stochastic failure modes); Q11.4 (maintenance fractional
+accumulator — batch with Q9.4); Q13.1 (NotificationsPanel roving tabindex —
+acceptable at ≤20 items); Q16.1 (perf trend dashboard — post-launch).
+
+**Accepted defaults — Tier 4: aesthetic follow-ups (4 items).** Q5.1 (tier
+decorative overlay) **skip** — palette+radius+canopy already signal tier, an
+overlay risks noise. Q5.2 (smokestacks/sun/haze) **build** — scheduled Tier 3
+above. Q5.3 (self-hosted fonts) **defer** — offline-build constraint; system
+fonts suffice. Q5.4 (per-tick score drift) **skip** — a neglected tree decaying
+without action feels punishing; score stays action-driven. [W51/W52]
+
+**Tier 5 verification (code-based, per qualification 3).** 10 VERIFIED: R-P2-1/2
+(weather→biology wiring + weather-damage consumed), R-P10-3 (objectives
+persisted via `objectives.details`), economy R-2 (`initialSupply` persisted),
+R-3 (`issuanceFeeFraction` honoured), R-8 (offline progression), offline-automation
+6.3 (energy pool), R-P5d-1 (reduced-motion settings panel), R-P5d-5 (Playwright
+binary in CI), DR-7 (Zod 4 — `^4.6.7`), DR-8 (objectives enrichments). 1 PARTIAL:
+R-P10-6 (per-tick targeted clones — impl present + tagged across 7 systems, but
+no direct test asserts the referential-sharing invariant) → W84 adds the test.
+1 NOT-VERIFIED: R-P8-8 — the review docs claim equipment/labor/land markets were
+"deferred," but P13-A **built** them (`EQUIPMENT_MARKET`/`LABOR_MARKET`/
+`LAND_MARKET` are real `MarketDefinition`s registered in `ALL_MARKETS`,
+asserted in `markets.test.ts`). Only the buy/hire/purchase *actions* +
+category-specific pricing are deferred → W83 corrects the docs.
+
+**Development philosophy (the user's articulation, recorded as the standard for
+future calls).** (1) Keep the game single-tree + deterministic for now. (2)
+Avoid adding simulation complexity without a clear gameplay benefit. (3)
+Promote tested constants rather than leaving everything perpetually provisional.
+(4) Fix actual modeling gaps — particularly resource consumption, fractional
+accounting, + progression checks. (5) Keep regional environmental outcomes
+player-influenced. (6) Prioritize visible environmental feedback. (7) Defer
+multiplayer, external analytics, stochastic events, + unnecessary rendering
+complexity.
+
+**Roadmap impact.** The open queue closes here. Implementation moves to ROADMAP
+**Phase E** (decision-sweep implementation): W82 (100yr launch-gate), W83 (P8-8
+doc reconciliation), W84 (R-P10-6 targeted-clone test), W85 (Tier 2 constant
+promotion batch), W86 (seasonFromDay unify), W87 (drop P4c tracker), + the
+larger Tier 3 items enumerated above as W88+. Phase D's W71/W75/W61/W70 stay
+deferred-by-design per the Tier 1 decisions; W59 (achievement real tracking)
+moves from Phase D into Phase E per Q7.3/Q7.4.

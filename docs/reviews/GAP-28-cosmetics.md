@@ -11,6 +11,16 @@ or outcome.
 > analytics) which need design direction. This list is intentionally broad —
 > pick a subset for a first cosmetic pack rather than building all of it.
 
+> **Resolution (DR-14, 2026-12-01):** the open cosmetic-scope questions are
+> now closed. (Q4.1) the next cosmetic line is **environment/background skins**
+> (time-of-day moods + biome backdrops — highest player-visible value, reuses
+> rendering infra), then tree skins; decorations + ending commemorations defer
+> until GAP-36's ending screen. (Q4.2) **no paid cosmetics** — the catalog
+> supports the concept but processes no purchases; gate on commercial release
+> (Phase 4 stays deferred). (Q4.3) **extra save slots tied to payment are
+> FORBIDDEN** (DR-3 spirit — pay-to-convenience); save slots stay free +
+> unlimited. See DECISIONS.md §DR-14.
+
 ---
 
 ## 1. Tree visuals — skins / variants
@@ -125,9 +135,10 @@ out-of-scope:
   gameplay advantage (everyone can pursue all six endings free).
 - **Extra automation slots / policy slots / business slots** — capacity is a
   gameplay advantage.
-- **Reduced save throttling / exclusive save slots** — borderline; extra save
-  slots are a convenience, but tying them to payment is a pay-to-convenience
-  pattern DR-3's spirit discourages. Flag for sign-off if ever proposed.
+- **Reduced save throttling / exclusive save slots** — **FORBIDDEN (DR-14,
+  Q4.3).** Extra save slots are a convenience, but tying them to payment is a
+  pay-to-convenience pattern DR-3's spirit forbids; save slots stay free +
+  unlimited. Do not propose.
 - **Anything that changes a simulation value, rate, threshold, or outcome.**
 
 ---

@@ -7,6 +7,21 @@ trees cannot grow) and **at least one real tree species per zone that supports
 trees**. This design closes GAP-17's "needs design" gap; implementation phases
 follow (see §8).
 
+> **Resolution (DR-14, 2026-12-01):** the deferred modeling sub-decisions in
+> this design are now closed. (Q2.1) the Köppen zone is **fixed for the
+> lifetime of the save** — no decade-scale zone re-derivation (the
+> `climateShiftHook` drifts temps; the zone code never re-derives). (Q2.2) the
+> 4-season mean approximation is **kept** — monthly means (for the `d`
+> qualifier, the `b`-vs-`c` distinction, the Csa 3:1 ratio) are not added
+> (modeling depth, not gameplay). (Q2.3) planting stays **native-only** — the
+> suitability score is a decision/display lever, not a growth multiplier;
+> non-native/imported species are not plantable. (Q2.4) the temperature-response
+> curve shape + evapotranspiration method are **decided** (Phase 3 shipped the
+> current curves; they are the model). (Q2.5) all 31 zones are **kept**
+> (completeness; the thin rare zones don't hurt). (Q2.6) `events/random.ts`
+> `seasonFromDay` (365-day year) is unified to the 120-day game year —
+> implementation W86. See DECISIONS.md §DR-14.
+
 ## References (grounding)
 
 The climate system is grounded in the Köppen-Geiger classification, exactly as
@@ -330,8 +345,9 @@ hostile one shows stress.
   applies the lapse rate + bumps frost risk + does not mutate the base. The 'd'
   qualifier (coldest month < −38 °C) + the 'b'-vs-'c' months-over-10 °C
   distinction + the Csa 3:1 winter:summer precip ratio need **monthly** means
-  (the schema stores 4 seasonal means) — deferred to Phase 3 when the effect
-  wiring needs them. No WeatherSystem changes.
+  (the schema stores 4 seasonal means) — **resolved DR-14 (Q2.2): the 4-season
+  approximation is kept; monthly means are not added (modeling depth, not
+  gameplay).** No WeatherSystem changes.
 - **Phase 2 — species catalog expansion (DONE).** Added a `nativeKoppenCodes`
   field (required, non-empty array) to `treeSpeciesSchema`; tagged the existing
   White Oak (Dfa/Dfb) + Eastern Hemlock (Dfb/Dfc) with their native bands; added
@@ -493,13 +509,14 @@ hostile one shows stress.
     40-70%, rose < 40%) + in the footer summary — the "right tree for the right
     climate" as a DECISION lever. The score differentiates within a climate's
     native set (e.g. White Oak vs Eastern Hemlock in Dfb).
-  - **Growth-multiplier application (deferred).** Applying the score as a growth
-    multiplier is deferred: the `tempFit` component overlaps the per-tick
+  - **Growth-multiplier application (resolved DR-14, Q2.3 — native-only).** The
+    score stays a decision/display lever only: applying it as a growth
+    multiplier is **not** built — the `tempFit` component overlaps the per-tick
     `temperatureFactor` (which already drives the growth curve), + the
     `nativeFit` component is flat for all *planted* species (the picker filters
     to native), so a multiplier would be largely redundant with the existing
-    trait-driven mechanics. A future "plant a non-native / imported species"
-    feature would make the native-bonus lever meaningful.
+    trait-driven mechanics. Planting non-native/imported species is out of scope
+    (Q2.3), so the native-bonus lever is not needed.
   - Tests: 4 matrix re-derivation tests (climate-effect-wiring.test.ts — Cfb
     gains frost at 1000m, Bsk doesn't, non-highland unchanged, memoization) + 7
     suitability tests (species-suitability.test.ts — bounds, native > non-native,
@@ -519,14 +536,15 @@ species-dependent temperature-response curve for growth. The five Köppen classe
 + the precipitation/temperature qualifiers map exactly to the attached
 `koppen_2006.png` map's color coding.
 
-**Caveats (flagged, not invented):** (1) the temperature-response curve's exact
-shape (per-species optimal range + minimum/maximum thresholds) + the
-evapotranspiration method choice (Thornthwaite vs Hargreaves) are modeling
-decisions to finalize in Phase 3 — both are standard + well-documented; the
-choice affects tuning, not the Köppen grounding. (2) The rare dry-summer
-continental zones (Dsa–Dsd) + As occupy very small real-world areas; their
-profiles are realistic but their gameplay differentiation from neighboring zones
-(Dwa/Dwb/Dwc/Dwd, Aw) is thin — they are included for completeness per the "all
-zones" direction. No fabricated data: every zone profile traces to a real
-exemplar region + the published Köppen thresholds; every species traces to a real
-native range.
+**Caveats (flagged, not invented) — both resolved DR-14:** (1) the
+temperature-response curve's exact shape (per-species optimal range +
+minimum/maximum thresholds) + the evapotranspiration method choice
+(Thornthwaite vs Hargreaves) were modeling decisions to finalize in Phase 3 —
+**decided (Q2.4): Phase 3 shipped the current curves; they are the model.**
+Both are standard + well-documented; the choice affects tuning, not the Köppen
+grounding. (2) The rare dry-summer continental zones (Dsa–Dsd) + As occupy very
+small real-world areas; their profiles are realistic but their gameplay
+differentiation from neighboring zones (Dwa/Dwb/Dwc/Dwd, Aw) is thin — **kept
+(Q2.5)** for completeness per the "all zones" direction. No fabricated data:
+every zone profile traces to a real exemplar region + the published Köppen
+thresholds; every species traces to a real native range.

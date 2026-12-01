@@ -4,6 +4,16 @@
 direction); implementation tasks move to the development roadmap. This design
 closes GAP-31's "needs a sink decision" gap.
 
+> **Resolution (DR-14, 2026-12-01):** the deferred schema/tuning details are
+> now closed. (Q3.1) **no external analytics adapter** — the local-only
+> collector suffices; an external adapter is gated on commercial release + a
+> separate privacy DR (unchanged from §8, now binding). (Q3.2) default cadence:
+> growth summary every sim-day, performance sample every 60 ticks. (Q3.3)
+> default retention: 30 sim-days or 5000 events, 10MB storage ceiling, oldest
+> evicted first. (Q3.4) `AnalyticsEvent.simulationTime` unit is **tick count**
+> (deterministic + save-portable; ms drifts with catch-up). See
+> DECISIONS.md §DR-14.
+
 ## Decision
 
 **GAP-31 will use local-only, on-device analytics.** Events, aggregated
@@ -45,7 +55,7 @@ interface AnalyticsEvent {
   id: string;
   schemaVersion: number;
   timestamp: number;          // wall-clock ms
-  simulationTime: number;     // in-sim time (ms or tick count — see §4)
+  simulationTime: number;     // tick count (resolved DR-14, Q3.4 — deterministic + save-portable)
   category: "gameplay" | "simulation" | "performance" | "error";
   event: string;
   data?: Record<string, unknown>;
@@ -70,8 +80,9 @@ simulations. Instead:
 - **Provide configurable retention and clear/reset controls** (§7).
 
 This keeps storage bounded + the signal high. The aggregation cadence is a
-tuning parameter (default: a growth summary every sim-day; performance sampled
-every ~60 ticks), configurable in the observability panel.
+tuning parameter — **defaults resolved DR-14 (Q3.2): a growth summary every
+sim-day, performance sampled every 60 ticks**, configurable in the observability
+panel.
 
 ## 4. Architecture — analytics independent of the simulation engine
 
@@ -151,8 +162,8 @@ player full control over the on-device data.
 
 ## 7. Retention and clear/reset
 
-- **Configurable retention** — a maximum age (default e.g. 30 sim-days or N
-  events) + a maximum storage ceiling; oldest records are evicted first.
+- **Configurable retention** — **defaults resolved DR-14 (Q3.3): maximum age 30
+  sim-days or 5000 events, 10MB storage ceiling**, oldest records evicted first.
 - **Clear analytics history** — a one-click reset in the observability panel that
   wipes the analytics object stores (never touches the save blob).
 - **Export-then-clear** — export the full diagnostics JSON, optionally clearing
