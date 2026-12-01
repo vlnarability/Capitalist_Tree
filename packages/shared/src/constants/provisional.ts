@@ -396,7 +396,11 @@ export const PROVISIONAL_INITIAL_INTEREST_RATE = 0;
 // `eventState.objectives.details`: a Record<id, { achievedAt, category, reward }>
 // populated on first achievement; the v18→v19 migration backfills `details: {}`
 // for saves that have an `objectives` block but no `details`).
-export const CURRENT_SCHEMA_VERSION = 19;
+// Bumped to 20 in W89 (cumulative-extraction ledger — added
+// `economy.cumulativeExtraction`: a real extraction counter incremented by
+// extraction-level business market-sale revenue, replacing the totalSinks proxy
+// the Last Tree achievement used in P9b; the v19→v20 migration backfills '0').
+export const CURRENT_SCHEMA_VERSION = 20;
 
 // Used by migration tests to exercise the v0 -> v1 path. Real saves are
 // always written at CURRENT_SCHEMA_VERSION.

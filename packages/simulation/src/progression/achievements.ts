@@ -100,13 +100,15 @@ const PROVISIONAL_ACHIEVEMENT_DESTRUCTION_DEGRADED_MIN = 0.8;
 const PROVISIONAL_ACHIEVEMENT_BALANCE_FINANCIAL_SECURITY = 0.8;
 
 // PROVISIONAL (GDD §17: Player Objectives — §12 The Last Tree)
-// Cumulative extraction threshold. The simulation does not yet track a
-// cumulative-extraction counter (no schema field); P9b approximates "cumulative
-// extraction exceeds threshold" by checking that total currency sinks
-// (`economy.totalSinks`) exceed a provisional minor-unit threshold. This is a
-// coarse proxy — a real extraction ledger lands in a later phase (R-P9-5).
-// PROVISIONAL.
-const PROVISIONAL_ACHIEVEMENT_EXTRACTION_SINKS_THRESHOLD = 1_000_000n;
+// Cumulative extraction threshold (minor units). W89 (2026-12-01) replaced the
+// P9b `totalSinks` proxy with a real extraction ledger —
+// `economy.cumulativeExtraction`, incremented by extraction-level
+// (supplyChainLevel === 0) business market-sale revenue. The threshold is
+// retained at 1,000,000 minor units; because cumulativeExtraction accrues ONLY
+// extraction revenue (a smaller measure than totalSinks, which counted ALL
+// monetary destruction), the achievement is now appropriately harder to reach
+// via real extraction. Retune after playtest. PROVISIONAL.
+const PROVISIONAL_ACHIEVEMENT_EXTRACTION_REVENUE_THRESHOLD = 1_000_000n;
 
 // ---------------------------------------------------------------------------
 // Throttle
@@ -189,7 +191,7 @@ export function seedTrackedAchievements(state: GameState): GameState {
  *     ecosystemResilience > 0.8. Progress = min of the four sub-fractions.
  *   - `achievement:last-tree` (destruction) : biodiversity.index < 0.2 AND
  *     forestCoverage < 0.1 AND landUse.degraded > 0.8 AND cumulative
- *     extraction (proxied by economy.totalSinks) exceeds threshold. Progress =
+ *     extraction (economy.cumulativeExtraction — W89 real ledger) exceeds threshold. Progress =
  *     min of the four sub-fractions (destruction inverts the env fractions).
  *   - `achievement:natural-balance` (balance) : originalTree.alive AND
  *     player.financialSecurity > 0.8 AND ecosystem self-sustaining (proxied
@@ -291,12 +293,15 @@ export function evaluateAchievementProgress(
       const degradedFrac = clamp(
         env.landUse.degraded / PROVISIONAL_ACHIEVEMENT_DESTRUCTION_DEGRADED_MIN,
       );
-      // Cumulative extraction proxied by economy.totalSinks (a real extraction
-      // ledger lands in a later phase — R-P9-5, @provisional).
-      const sinks = BigInt(state.economy.totalSinks);
+      // W89 (2026-12-01): real cumulative-extraction ledger — the monetary value
+      // of resources extracted by extraction-level businesses (incremented in
+      // operateBusiness). Replaces the P9b totalSinks proxy (which measured
+      // monetary destruction, not extraction).
+      const extraction = BigInt(state.economy.cumulativeExtraction);
       const extractionFrac =
-        PROVISIONAL_ACHIEVEMENT_EXTRACTION_SINKS_THRESHOLD > 0n
-          ? Number(sinks) / Number(PROVISIONAL_ACHIEVEMENT_EXTRACTION_SINKS_THRESHOLD)
+        PROVISIONAL_ACHIEVEMENT_EXTRACTION_REVENUE_THRESHOLD > 0n
+          ? Number(extraction) /
+            Number(PROVISIONAL_ACHIEVEMENT_EXTRACTION_REVENUE_THRESHOLD)
           : 1;
       return clamp(Math.min(bioFrac, forestFrac, degradedFrac, extractionFrac));
     }

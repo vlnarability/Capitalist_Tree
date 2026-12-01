@@ -486,6 +486,52 @@ describe('achievements — evaluateAchievementProgress', () => {
     expect(evaluateAchievementProgress(def, withBusinesses)).toBeCloseTo(0.5, 5);
   });
 
+  it('last-tree extraction progress tracks economy.cumulativeExtraction (W89 real ledger)', () => {
+    const state = freshState();
+    const def = getAchievementById('achievement:last-tree')!;
+    // Fresh state: 0 cumulative extraction → extraction sub-fraction 0 → overall 0.
+    expect(evaluateAchievementProgress(def, state)).toBe(0);
+
+    // Saturate the three destruction env sub-fractions (low biodiversity/forest,
+    // high degraded) so extraction is the binding constraint on overall progress.
+    const destroyed: GameState = {
+      ...state,
+      eventState: {
+        ...state.eventState,
+        global: {
+          ...state.eventState.global,
+          aggregatedIndicators: {
+            ...state.eventState.global.aggregatedIndicators,
+            avgBiodiversity: 0.01,
+            avgForestCoverage: 0.01,
+          },
+        },
+      },
+      world: {
+        ...state.world,
+        environment: {
+          ...state.world.environment,
+          landUse: { ...state.world.environment.landUse, degraded: 0.99 },
+        },
+      },
+    };
+
+    // Halfway to the 1,000,000 threshold → extractionFrac 0.5 → overall 0.5.
+    const half: GameState = {
+      ...destroyed,
+      economy: { ...destroyed.economy, cumulativeExtraction: '500000' },
+    };
+    expect(evaluateAchievementProgress(def, half)).toBeCloseTo(0.5, 5);
+
+    // At the threshold → extractionFrac 1 → overall 1 (all four sub-fractions
+    // saturated). Confirms the real ledger replaced the totalSinks proxy.
+    const full: GameState = {
+      ...destroyed,
+      economy: { ...destroyed.economy, cumulativeExtraction: '1000000' },
+    };
+    expect(evaluateAchievementProgress(def, full)).toBeCloseTo(1, 5);
+  });
+
   it('generational achievement unlocks when totalGenerations >= threshold AND a trait is active', () => {
     const state = freshState();
     const def = getAchievementById('achievement:generational-legacy')!;

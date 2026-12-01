@@ -1448,3 +1448,25 @@ const v18ToV19: Migration = (state: GameState): GameState => {
 };
 
 migrations.register(18, v18ToV19);
+
+// W89: v19 -> v20 migration. Adds `economy.cumulativeExtraction` — a real
+// cumulative-extraction ledger (the monetary value of resources extracted by
+// extraction-level businesses, incremented in `operateBusiness`). Replaces the
+// `totalSinks` proxy the Last Tree achievement used in P9b (totalSinks measured
+// monetary destruction, not extraction). Pre-v20 saves have no such field;
+// backfill '0' (a loaded save starts accruing from its current extraction
+// onward — legacy totalSinks-based progress is intentionally not carried over).
+// Idempotent: a save that already has `cumulativeExtraction` keeps its value.
+const v19ToV20: Migration = (state: GameState): GameState => {
+  const out: GameState = { ...state };
+  const economy = out.economy as { cumulativeExtraction?: string };
+  if (economy.cumulativeExtraction === undefined) {
+    out.economy = {
+      ...economy,
+      cumulativeExtraction: '0',
+    } as typeof out.economy;
+  }
+  return out;
+};
+
+migrations.register(19, v19ToV20);

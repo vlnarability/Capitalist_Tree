@@ -238,6 +238,15 @@ export const economyStateSchema = z.object({
    *  non-decreasing. Conservation invariant:
    *  `sum(accounts.balance) + totalSinks === initialSupply + totalIssued`. */
   totalSinks: z.string().default('0'),
+  /** W89 (2026-12-01): cumulative monetary value of resources extracted from
+   *  the environment by extraction-level (supplyChainLevel === 0) businesses —
+   *  incremented by each operate step's market-sale revenue (see
+   *  `operateBusiness`). A real extraction ledger: replaces the `totalSinks`
+   *  proxy the Last Tree achievement used in P9b (totalSinks is the monetary
+   *  conservation counter — money destroyed via taxes/expenses — NOT
+   *  extraction). Monotonically non-decreasing (bigint as string). Defaults to
+   *  '0' so pre-v20 saves parse cleanly (the v19→v20 migration backfills it). */
+  cumulativeExtraction: z.string().default('0'),
   /**
    * P11 (W14 / RV3-3): the money supply at game start — the starting
    * `monetarySupply` set from `config.startingPersonalCash` at initialization.

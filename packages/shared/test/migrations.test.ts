@@ -1438,8 +1438,30 @@ describe('MigrationRegistry', () => {
     expect(out).toEqual(v19State);
   });
 
-  it('v19 is the current schema version', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(19);
+  it('v19 -> v20 migration backfills economy.cumulativeExtraction (W89)', () => {
+    // A v19 save predates W89 — it has no cumulativeExtraction field.
+    const v19State = freshState();
+    const withoutExtraction = {
+      ...v19State,
+      economy: {
+        ...v19State.economy,
+        cumulativeExtraction: undefined,
+      },
+    } as unknown as GameState;
+    const out = migrations.migrate(withoutExtraction, 19, CURRENT_SCHEMA_VERSION);
+    // cumulativeExtraction backfilled to '0'; other economy fields preserved.
+    expect(out.economy.cumulativeExtraction).toBe('0');
+    expect(out.economy.totalSinks).toBe(v19State.economy.totalSinks);
+  });
+
+  it('v19 -> v20 migration is idempotent on a v20 save (cumulativeExtraction already present)', () => {
+    const v20State = freshState();
+    const out = migrations.migrate(v20State, 19, CURRENT_SCHEMA_VERSION);
+    expect(out).toEqual(v20State);
+  });
+
+  it('v20 is the current schema version', () => {
+    expect(CURRENT_SCHEMA_VERSION).toBe(20);
   });
 
   it('v12 -> v13 migration is a defensive no-op on the environment derivation when world.environment is missing', () => {

@@ -324,20 +324,22 @@ work. Ordered by dependency/risk.
       determinism tests pin the exact RNG sequences; re-baselining them is the
       real cost.** Do (a) alone first as the foundation; (b) when stochastic
       mechanics are wanted OR the determinism tests are re-baselined.
-- [ ] **W89** achievement real tracking — cumulative-extraction ledger (Q7.3).
-      **Findings (2026-12-01):** the Last Tree achievement
-      (`simulation/src/progression/achievements.ts:294-300`) proxies cumulative
-      extraction by `economy.totalSinks` — but totalSinks is the monetary
-      conservation counter (money destroyed via taxes/expenses), NOT extraction.
-      The real extraction happens at: business operations (extraction-level
-      businesses produce lumber/minerals/water each operate cycle — diffuse across
-      the market system) + the one-shot `cut-down-tree` handler (terminal — fells
-      the original tree, can't accumulate). **Approach:** add
-      `economy.cumulativeExtraction: string` (bigint) + v19→v20 migration
-      (backfill '0'); increment at the resource-market sale point when the sold
-      resource is a primary extracted resource (lumber/minerals/water — the
-      clearest single increment site, captures all three); wire the Last Tree
-      eval to use it instead of totalSinks; + test.
+- [x] **W89** achievement real tracking — cumulative-extraction ledger (Q7.3).
+      **DONE 2026-12-01** — added `economy.cumulativeExtraction` (string bigint)
+      + v19→v20 migration (backfill `'0'`) + bumped `CURRENT_SCHEMA_VERSION` to
+      20. Incremented in `operateBusiness` (`business/production.ts`) by the
+      market-sale revenue of every extraction-level business
+      (`supplyChainLevel === 0`) — the real "resources pulled from the
+      environment" measure (replaces the `totalSinks` proxy, which measured
+      monetary destruction, not extraction). Wired the Last Tree achievement eval
+      (`progression/achievements.ts`) to read `cumulativeExtraction`; renamed the
+      threshold to `PROVISIONAL_ACHIEVEMENT_EXTRACTION_REVENUE_THRESHOLD` (value
+      retained at 1,000,000 — the new measure is smaller than totalSinks, so the
+      achievement is appropriately harder via real extraction). Updated the
+      criteria text in `definitions.ts`. Retune the threshold after playtest.
+      Tests: v19→v20 migration backfill + idempotent; last-tree progress tracks
+      cumulativeExtraction (0 → 0.5 at 500k → 1 at 1M with env saturated). shared
+      + sim typecheck ✓; shared + sim suite 1361/1361 ✓.
 - [ ] **W90** achievement real tracking — Natural Balance stability check (Q7.4).
       **Findings (2026-12-01):** the Natural Balance achievement
       (`simulation/src/progression/achievements.ts:310-316`) proxies "ecosystem
@@ -394,6 +396,14 @@ B/C/D/E is depth/polish/implementation, not gating.
 
 ## Changelog
 
+- 2026-12-01 — **W89** cumulative-extraction ledger (Q7.3): replaced the Last
+  Tree achievement's `economy.totalSinks` proxy (monetary destruction, not
+  extraction) with a real `economy.cumulativeExtraction` counter — incremented
+  by extraction-level (`supplyChainLevel === 0`) business market-sale revenue in
+  `operateBusiness`. v19→v20 migration (backfill `'0'`); threshold renamed
+  `PROVISIONAL_ACHIEVEMENT_EXTRACTION_REVENUE_THRESHOLD` (value retained 1M;
+  retune after playtest). shared + sim typecheck ✓; shared + sim suite
+  1361/1361 ✓.
 - 2026-12-01 — **DR-14 design-decision sweep**: 62 open decisions across 16
   topics resolved (all accepted defaults + 3 binding qualifications). The open
   design queue is closed; implementation moves to Phase E. See DECISIONS.md

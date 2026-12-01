@@ -148,6 +148,8 @@ export function baseState(overrides: Partial<GameState> = {}): GameState {
       processedRequestIds: [],
       totalIssued: '0',
       totalSinks: '0',
+      // W89: real cumulative-extraction ledger (mirrors initialState).
+      cumulativeExtraction: '0',
     },
     // P8a (v10): businesses starts empty — the BusinessSystem + purchase-business
     // action land in P8b. When a business entry IS present (e.g. in migration

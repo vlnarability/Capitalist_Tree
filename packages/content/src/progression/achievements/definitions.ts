@@ -58,8 +58,9 @@ export const LAST_TREE: AchievementDefinition = {
     'world.environment.biodiversity.index < 0.2 AND ' +
     'world.environment.forestCoverage < 0.1 AND ' +
     'world.environment.landUse.degraded > 0.8 AND ' +
-    'cumulative extraction (water + minerals + timber) exceeds PROVISIONAL ' +
-    'extraction threshold.',
+    'cumulative extraction (water + minerals + timber, tracked as ' +
+    'economy.cumulativeExtraction — extraction-level business revenue) exceeds ' +
+    'PROVISIONAL extraction threshold.',
 };
 
 export const NATURAL_BALANCE: AchievementDefinition = {

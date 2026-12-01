@@ -386,6 +386,11 @@ export function initializeState(config: GameConfig): GameState {
       // P3a: cumulative currency removed from circulation via explicit
       // monetary operations (taxes, fees, central-bank interventions).
       totalSinks: '0',
+      // W89 (2026-12-01): real cumulative-extraction ledger — the monetary
+      // value of resources extracted by extraction-level businesses
+      // (incremented in operateBusiness). Replaces the totalSinks proxy the
+      // Last Tree achievement used in P9b. Starts at 0.
+      cumulativeExtraction: '0',
       // P11 (W14 / RV3-3): the starting money supply, persisted so
       // `conservationDiscrepancy()` is computable on a loaded save (without
       // the original config) and non-default starts compute correct

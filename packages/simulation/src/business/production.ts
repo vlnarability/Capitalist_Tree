@@ -589,6 +589,25 @@ export function operateBusiness(
     }),
   };
 
+  // 12b. W89: accumulate extraction revenue. For an extraction-level business
+  //      (supplyChainLevel === 0, GDD §8.2 — raw extraction), the market-sale
+  //      revenue IS the economic value of resources pulled from the environment
+  //      this step. Bump `economy.cumulativeExtraction` — a real extraction
+  //      ledger that replaces the `totalSinks` proxy the Last Tree achievement
+  //      used in P9b. Skipped for non-extraction levels (processing/
+  //      manufacturing/etc. transform existing resources, not extract).
+  //      Monotonic + pure (parses the string bigint, adds, writes back).
+  if (business.supplyChainLevel === 0 && actualRevenue > 0n) {
+    const prior = parseAmount(next.economy.cumulativeExtraction, 'cumulativeExtraction');
+    next = {
+      ...next,
+      economy: {
+        ...next.economy,
+        cumulativeExtraction: (prior + actualRevenue).toString(10),
+      },
+    };
+  }
+
   // 13. Emit business-operated (operated: true).
   const updatedBusiness = next.businesses.find((b) => b.id === business.id)!;
   events.push({
