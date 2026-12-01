@@ -400,7 +400,11 @@ export const PROVISIONAL_INITIAL_INTEREST_RATE = 0;
 // `economy.cumulativeExtraction`: a real extraction counter incremented by
 // extraction-level business market-sale revenue, replacing the totalSinks proxy
 // the Last Tree achievement used in P9b; the v19→v20 migration backfills '0').
-export const CURRENT_SCHEMA_VERSION = 20;
+// Bumped to 21 in W90 (Natural Balance stability check — added
+// `eventState.global.stabilityHistory`: yearly env-indicator snapshots for the
+// sliding-window stability check, replacing the static ecosystemResilience>0.8
+// proxy; the v20→v21 migration backfills []).
+export const CURRENT_SCHEMA_VERSION = 21;
 
 // Used by migration tests to exercise the v0 -> v1 path. Real saves are
 // always written at CURRENT_SCHEMA_VERSION.

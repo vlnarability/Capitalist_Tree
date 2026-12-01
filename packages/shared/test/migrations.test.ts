@@ -1460,8 +1460,31 @@ describe('MigrationRegistry', () => {
     expect(out).toEqual(v20State);
   });
 
-  it('v20 is the current schema version', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(20);
+  it('v20 -> v21 migration backfills eventState.global.stabilityHistory (W90)', () => {
+    // A v20 save predates W90 — it has no stabilityHistory field.
+    const v20State = freshState();
+    const withoutHistory = {
+      ...v20State,
+      eventState: {
+        ...v20State.eventState,
+        global: {
+          ...v20State.eventState.global,
+          stabilityHistory: undefined,
+        },
+      },
+    } as unknown as GameState;
+    const out = migrations.migrate(withoutHistory, 20, CURRENT_SCHEMA_VERSION);
+    expect(out.eventState.global.stabilityHistory).toEqual([]);
+  });
+
+  it('v20 -> v21 migration is idempotent on a v21 save (stabilityHistory already present)', () => {
+    const v21State = freshState();
+    const out = migrations.migrate(v21State, 20, CURRENT_SCHEMA_VERSION);
+    expect(out).toEqual(v21State);
+  });
+
+  it('v21 is the current schema version', () => {
+    expect(CURRENT_SCHEMA_VERSION).toBe(21);
   });
 
   it('v12 -> v13 migration is a defensive no-op on the environment derivation when world.environment is missing', () => {

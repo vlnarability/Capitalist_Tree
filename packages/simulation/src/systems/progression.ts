@@ -72,7 +72,7 @@
 import type { GameState, SimulationEvent } from '@capitalist-tree/shared';
 import { PROVISIONAL_ACHIEVEMENT_CHECK_INTERVAL_TICKS } from '@capitalist-tree/shared';
 import type { System, SystemContext, SystemResult } from './system.js';
-import { checkAchievements } from '../progression/achievements.js';
+import { checkAchievements, recordStabilitySnapshot } from '../progression/achievements.js';
 
 /**
  * The throttle gate — true when the current tick index is a multiple of
@@ -125,7 +125,10 @@ export const progressionSystem: System = {
     // checkAchievements is pure: it clones the progression slice internally
     // (via seedTrackedAchievements) and only reads the rest of the state, so
     // no full-state deepCopy is needed on entry (R-P10-6 perf).
-    const result = checkAchievements(state, ctx.now);
+    // W90: record a yearly stability snapshot (once per sim-year) before the
+    // eval so the Natural Balance sliding-window check sees current history.
+    const snapshotted = recordStabilitySnapshot(state);
+    const result = checkAchievements(snapshotted, ctx.now);
     events.push(...result.events);
 
     return { state: result.state, events };

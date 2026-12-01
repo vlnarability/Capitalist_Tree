@@ -239,6 +239,8 @@ export function baseState(overrides: Partial<GameState> = {}): GameState {
           moneySupplyGrowth: 0.03,
         },
         globalMarketIndices: {},
+        // W90: yearly stability snapshots (mirrors initialState).
+        stabilityHistory: [],
       },
       // P11 (W8): persisted objective completion (v15+).
       objectives: {

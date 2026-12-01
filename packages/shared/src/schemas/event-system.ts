@@ -443,6 +443,20 @@ export const globalStateSchema = z.object({
   })),
   /** Global market-index levels (market-index id -> level). */
   globalMarketIndices: z.record(z.string(), z.number()).default({}),
+  /** W90 (2026-12-01): yearly env-indicator snapshots for the Natural Balance
+   *  achievement's sliding-window stability check (replaces the static
+   *  `ecosystemResilience > 0.8` proxy). The ProgressionSystem appends one
+   *  snapshot per sim-year (capped at STABILITY_WINDOW_YEARS entries). Empty
+   *  until the first year boundary. */
+  stabilityHistory: z
+    .array(
+      z.object({
+        year: z.number().int().nonnegative(),
+        biodiversity: z.number().min(0).max(1),
+        forestCoverage: z.number().min(0).max(1),
+      }),
+    )
+    .default([]),
 });
 export type GlobalState = z.infer<typeof globalStateSchema>;
 
@@ -500,6 +514,7 @@ export const eventStateSchema = z.object({
       moneySupplyGrowth: 0.03,
     },
     globalMarketIndices: {},
+    stabilityHistory: [],
   })),
   /**
    * P11 (W8 / RV4-F-H5): persisted end-game objective completion. Once an

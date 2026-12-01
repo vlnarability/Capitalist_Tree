@@ -116,6 +116,7 @@ export const gameStateSchema = z
           moneySupplyGrowth: 0.03,
         },
         globalMarketIndices: {},
+        stabilityHistory: [],
       },
       // P11 (Zod 4 / DR-7): Zod 4 requires the parent .default() value to
       // include every field the schema declares, even those with their own

@@ -50,6 +50,7 @@ import {
   PROVISIONAL_ACHIEVEMENT_CHECK_INTERVAL_TICKS,
   PROVISIONAL_RESTORATION_THRESHOLD,
   PROVISIONAL_DESTRUCTION_THRESHOLD,
+  PROVISIONAL_DAYS_PER_YEAR,
 } from '@capitalist-tree/shared';
 import { ACHIEVEMENTS, getAchievementById } from '@capitalist-tree/content';
 
@@ -109,6 +110,45 @@ const PROVISIONAL_ACHIEVEMENT_BALANCE_FINANCIAL_SECURITY = 0.8;
 // monetary destruction), the achievement is now appropriately harder to reach
 // via real extraction. Retune after playtest. PROVISIONAL.
 const PROVISIONAL_ACHIEVEMENT_EXTRACTION_REVENUE_THRESHOLD = 1_000_000n;
+
+// W90 (2026-12-01): Natural Balance sliding-window stability check.
+// The P9b proxy was `ecosystemResilience > 0.8` (a static "healthy now" check).
+// The real check needs year-over-year history: the ecosystem must be stable or
+// rising across STABILITY_WINDOW_YEARS years. The ProgressionSystem records a
+// yearly snapshot (recordStabilitySnapshot) once per sim-year; the
+// natural-balance eval reads the history. Self-sustaining can't be confirmed at
+// game start (no history) — the achievement naturally requires multi-year play.
+// Retune the window + tolerance after playtest. PROVISIONAL.
+const STABILITY_WINDOW_YEARS = 3;
+const STABILITY_TOLERANCE = 0.01; // 1% drop allowed — "stable or rising".
+
+/**
+ * Record a yearly stability snapshot — once per sim-year. Pure: returns a new
+ * state with the snapshot appended (capped at STABILITY_WINDOW_YEARS entries)
+ * if a new sim-year has started since the last snapshot; otherwise returns the
+ * input unchanged. Called by the ProgressionSystem before checkAchievements so
+ * the natural-balance eval sees the current history.
+ */
+export function recordStabilitySnapshot(state: GameState): GameState {
+  const currentYear = Math.floor(state.clock.day / PROVISIONAL_DAYS_PER_YEAR);
+  const history = state.eventState.global.stabilityHistory;
+  const lastYear = history.length > 0 ? history[history.length - 1]!.year : -1;
+  if (currentYear <= lastYear) return state;
+  const indicators = state.eventState.global.aggregatedIndicators;
+  const entry = {
+    year: currentYear,
+    biodiversity: indicators.avgBiodiversity,
+    forestCoverage: indicators.avgForestCoverage,
+  };
+  const capped = [...history, entry].slice(-STABILITY_WINDOW_YEARS);
+  return {
+    ...state,
+    eventState: {
+      ...state.eventState,
+      global: { ...state.eventState.global, stabilityHistory: capped },
+    },
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Throttle
@@ -307,18 +347,35 @@ export function evaluateAchievementProgress(
     }
 
     case 'achievement:natural-balance': {
-      // Binary alive + financial security + ecosystem resilience proxy.
+      // Binary alive + financial security + sliding-window stability (W90).
       const aliveFrac = state.originalTree.alive ? 1 : 0;
       const securityFrac = clamp(
         state.player.financialSecurity / PROVISIONAL_ACHIEVEMENT_BALANCE_FINANCIAL_SECURITY,
       );
-      // P9b proxies "ecosystem self-sustaining" by ecosystemResilience (a real
-      // year-over-year stability check is deferred — R-P9-6, @provisional).
-      // P11 (W7): read P10 aggregatedIndicators.ecosystemResilience (same slice
-      // as the objective).
-      const sustainFrac = clamp(
-        indicators.ecosystemResilience / PROVISIONAL_ACHIEVEMENT_RESTORATION_THRESHOLD,
-      );
+      // W90 (2026-12-01): real self-sustaining check — year-over-year stability
+      // of biodiversity + forestCoverage across the last STABILITY_WINDOW_YEARS
+      // yearly snapshots (eventState.global.stabilityHistory, recorded by
+      // recordStabilitySnapshot in the ProgressionSystem). Replaces the P9b
+      // ecosystemResilience>0.8 proxy (a static "healthy now" check, not
+      // stability-over-time). Self-sustaining can't be confirmed without
+      // history, so progress is 0 at game start + rises as stable years
+      // accumulate (2 stable transitions for full progress at WINDOW=3).
+      const history = state.eventState.global.stabilityHistory;
+      let stableTransitions = 0;
+      for (let i = 1; i < history.length; i++) {
+        const prev = history[i - 1]!;
+        const curr = history[i]!;
+        if (
+          curr.biodiversity >= prev.biodiversity - STABILITY_TOLERANCE &&
+          curr.forestCoverage >= prev.forestCoverage - STABILITY_TOLERANCE
+        ) {
+          stableTransitions++;
+        }
+      }
+      const sustainFrac =
+        STABILITY_WINDOW_YEARS - 1 > 0
+          ? stableTransitions / (STABILITY_WINDOW_YEARS - 1)
+          : 1;
       return clamp(Math.min(aliveFrac, securityFrac, sustainFrac));
     }
 

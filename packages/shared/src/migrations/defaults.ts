@@ -1470,3 +1470,30 @@ const v19ToV20: Migration = (state: GameState): GameState => {
 };
 
 migrations.register(19, v19ToV20);
+
+// W90: v20 -> v21 migration. Adds `eventState.global.stabilityHistory` — a
+// yearly env-indicator snapshot array for the Natural Balance achievement's
+// sliding-window stability check (replaces the static ecosystemResilience>0.8
+// proxy). Pre-v21 saves have no such field; backfill [] (a loaded save starts
+// accumulating yearly snapshots from its current year onward). Idempotent: a
+// save that already has `stabilityHistory` keeps its value.
+const v20ToV21: Migration = (state: GameState): GameState => {
+  const out: GameState = { ...state };
+  // A pre-v21 save may lack `stabilityHistory` at runtime (the type has it
+  // post-W90). Cast to an optional-stabilityHistory view (preserving the other
+  // global fields via Omit+intersection) to check, then create a fresh global
+  // object (don't mutate the input).
+  type GlobalPreV21 = Omit<typeof out.eventState.global, 'stabilityHistory'> & {
+    stabilityHistory?: unknown[];
+  };
+  const global = out.eventState.global as GlobalPreV21;
+  if (global.stabilityHistory === undefined) {
+    out.eventState = {
+      ...out.eventState,
+      global: { ...global, stabilityHistory: [] } as typeof out.eventState.global,
+    };
+  }
+  return out;
+};
+
+migrations.register(20, v20ToV21);

@@ -48,6 +48,7 @@ import {
   seedTrackedAchievements,
   shouldCheckAchievements,
   evaluateAchievementProgress,
+  recordStabilitySnapshot,
   computePrestigeEarned,
   applyPrestigeReset,
   computeGenerationStart,
@@ -530,6 +531,91 @@ describe('achievements — evaluateAchievementProgress', () => {
       economy: { ...destroyed.economy, cumulativeExtraction: '1000000' },
     };
     expect(evaluateAchievementProgress(def, full)).toBeCloseTo(1, 5);
+  });
+
+  it('natural-balance stability progress tracks stabilityHistory (W90 sliding window)', () => {
+    const state = freshState();
+    const def = getAchievementById('achievement:natural-balance')!;
+    // Saturate alive + financial security so sustainFrac is the binding
+    // constraint on overall progress.
+    const base: GameState = {
+      ...state,
+      originalTree: { ...state.originalTree, alive: true },
+      player: { ...state.player, financialSecurity: 1.0 },
+    };
+    // No history → sustainFrac 0 → overall 0 (self-sustaining unconfirmed).
+    expect(evaluateAchievementProgress(def, base)).toBe(0);
+
+    // 2 entries, 1 stable transition (rising) → sustainFrac 0.5 → overall 0.5.
+    const twoStable: GameState = {
+      ...base,
+      eventState: {
+        ...base.eventState,
+        global: {
+          ...base.eventState.global,
+          stabilityHistory: [
+            { year: 0, biodiversity: 0.5, forestCoverage: 0.3 },
+            { year: 1, biodiversity: 0.6, forestCoverage: 0.35 },
+          ],
+        },
+      },
+    };
+    expect(evaluateAchievementProgress(def, twoStable)).toBeCloseTo(0.5, 5);
+
+    // 3 entries, 2 stable transitions → sustainFrac 1 → overall 1.
+    const threeStable: GameState = {
+      ...base,
+      eventState: {
+        ...base.eventState,
+        global: {
+          ...base.eventState.global,
+          stabilityHistory: [
+            { year: 0, biodiversity: 0.5, forestCoverage: 0.3 },
+            { year: 1, biodiversity: 0.6, forestCoverage: 0.35 },
+            { year: 2, biodiversity: 0.65, forestCoverage: 0.4 },
+          ],
+        },
+      },
+    };
+    expect(evaluateAchievementProgress(def, threeStable)).toBeCloseTo(1, 5);
+
+    // 3 entries but one transition is a DROP (biodiversity falls > tolerance)
+    // → only 1 stable transition → sustainFrac 0.5.
+    const oneDrop: GameState = {
+      ...base,
+      eventState: {
+        ...base.eventState,
+        global: {
+          ...base.eventState.global,
+          stabilityHistory: [
+            { year: 0, biodiversity: 0.6, forestCoverage: 0.3 },
+            { year: 1, biodiversity: 0.4, forestCoverage: 0.35 }, // bio drops 0.2 > tol
+            { year: 2, biodiversity: 0.45, forestCoverage: 0.4 }, // bio rises (stable)
+          ],
+        },
+      },
+    };
+    expect(evaluateAchievementProgress(def, oneDrop)).toBeCloseTo(0.5, 5);
+  });
+
+  it('recordStabilitySnapshot appends a yearly snapshot once per sim-year (W90)', () => {
+    const state = freshState();
+    // Day 0 (year 0): first call appends a year-0 snapshot.
+    const snap0 = recordStabilitySnapshot(state);
+    expect(snap0.eventState.global.stabilityHistory).toHaveLength(1);
+    expect(snap0.eventState.global.stabilityHistory[0]!.year).toBe(0);
+    // Same year: a second call is a no-op (one snapshot per year).
+    const snap0b = recordStabilitySnapshot(snap0);
+    expect(snap0b.eventState.global.stabilityHistory).toHaveLength(1);
+    // Advance to day 120 (year 1): appends a year-1 snapshot recording the
+    // current aggregatedIndicators.
+    const year1: GameState = { ...snap0, clock: { ...snap0.clock, day: 120 } };
+    const snap1 = recordStabilitySnapshot(year1);
+    expect(snap1.eventState.global.stabilityHistory).toHaveLength(2);
+    expect(snap1.eventState.global.stabilityHistory[1]!.year).toBe(1);
+    expect(snap1.eventState.global.stabilityHistory[1]!.biodiversity).toBe(
+      year1.eventState.global.aggregatedIndicators.avgBiodiversity,
+    );
   });
 
   it('generational achievement unlocks when totalGenerations >= threshold AND a trait is active', () => {

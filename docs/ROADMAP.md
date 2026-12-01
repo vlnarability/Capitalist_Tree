@@ -340,17 +340,26 @@ work. Ordered by dependency/risk.
       Tests: v19→v20 migration backfill + idempotent; last-tree progress tracks
       cumulativeExtraction (0 → 0.5 at 500k → 1 at 1M with env saturated). shared
       + sim typecheck ✓; shared + sim suite 1361/1361 ✓.
-- [ ] **W90** achievement real tracking — Natural Balance stability check (Q7.4).
-      **Findings (2026-12-01):** the Natural Balance achievement
-      (`simulation/src/progression/achievements.ts:310-316`) proxies "ecosystem
-      self-sustaining" by `ecosystemResilience > 0.8` (a composite, not a
-      stability-over-time check). **Approach:** add a yearly stability-history
-      field to `eventState.global` (array of last N yearly
-      biodiversity+forestCoverage snapshots); record a snapshot once per sim-year
-      (in the EnvironmentSystem or GlobalEventSystem — the clear single increment
-      point); the Natural Balance eval checks the window is stable/rising with no
-      player intervention; + v19→v20 migration (backfill empty) + test. Cleaner
-      single-point increment than W89 (yearly snapshot vs diffuse extraction).
+- [x] **W90** achievement real tracking — Natural Balance stability check (Q7.4).
+      **DONE 2026-12-01** — added `eventState.global.stabilityHistory` (yearly
+      `{ year, biodiversity, forestCoverage }` snapshots, capped at
+      `STABILITY_WINDOW_YEARS = 3`) + v20→v21 migration (backfill `[]`) + bumped
+      `CURRENT_SCHEMA_VERSION` to 21. The `recordStabilitySnapshot` pure helper
+      (`progression/achievements.ts`) appends one snapshot per sim-year, called
+      by the ProgressionSystem before `checkAchievements`. The Natural Balance
+      eval now checks year-over-year stability: `sustainFrac = stableTransitions
+      / (STABILITY_WINDOW_YEARS − 1)`, where a transition is "stable" if
+      biodiversity + forestCoverage each drop ≤ `STABILITY_TOLERANCE` (0.01).
+      Replaces the `ecosystemResilience > 0.8` proxy (a static "healthy now"
+      check, not stability-over-time). Self-sustaining can't be confirmed
+      without history → progress is 0 at game start, rising to 1 after 2 stable
+      year-transitions (3 years). Retune window + tolerance after playtest.
+      "No player intervention" is a future refinement (tracking player
+      actions/year is separate). Tests: v20→v21 migration backfill + idempotent;
+      natural-balance progress tracks stabilityHistory (0 → 0.5 with 1 stable
+      transition → 1 with 2; a drop caps it at 0.5); recordStabilitySnapshot
+      appends once per sim-year. shared + sim typecheck ✓; shared + sim suite
+      1365/1365 ✓.
 - [ ] **W91** Tier 3 modeling refinements (the larger lifts, batch by system):
       Q7.2 (research-unlock gating on equipment/business capabilities), Q8.6
       (`insufficient-energy` automation reason), Q8.7 (slow-release fertilizer),
@@ -396,6 +405,13 @@ B/C/D/E is depth/polish/implementation, not gating.
 
 ## Changelog
 
+- 2026-12-01 — **W90** Natural Balance sliding-window stability check (Q7.4):
+  replaced the `ecosystemResilience > 0.8` proxy (static "healthy now") with a
+  real year-over-year stability check — `eventState.global.stabilityHistory`
+  (yearly snapshots, capped at 3), recorded once per sim-year by the
+  ProgressionSystem. sustainFrac = stable transitions / 2 (need 2 stable years
+  for full progress). v20→v21 migration (backfill `[]`). shared + sim typecheck
+  ✓; shared + sim suite 1365/1365 ✓.
 - 2026-12-01 — **W89** cumulative-extraction ledger (Q7.3): replaced the Last
   Tree achievement's `economy.totalSinks` proxy (monetary destruction, not
   extraction) with a real `economy.cumulativeExtraction` counter — incremented

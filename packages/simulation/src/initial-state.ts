@@ -508,6 +508,8 @@ export function initializeState(config: GameConfig): GameState {
           moneySupplyGrowth: 0.03,
         },
         globalMarketIndices: {},
+        // W90: yearly stability snapshots (Natural Balance sliding-window check).
+        stabilityHistory: [],
       },
       // P11 (W8 / RV4-F-H5): persisted objective completion. Starts empty —
       // objectives are evaluated fresh each tick by the EventSystem; the

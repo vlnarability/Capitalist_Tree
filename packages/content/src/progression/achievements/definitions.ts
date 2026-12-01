@@ -73,7 +73,8 @@ export const NATURAL_BALANCE: AchievementDefinition = {
   completionCriteria:
     'originalTree.alive === true AND player.financialSecurity > 0.8 AND ' +
     'ecosystem self-sustaining (net biodiversity + forestCoverage stable or ' +
-    'rising across a full sim year with no player intervention).',
+    'rising across the last 3 sim years — tracked as ' +
+    'eventState.global.stabilityHistory, W90 real sliding-window check).',
 };
 
 export const INDUSTRIAL_EMPIRE: AchievementDefinition = {
