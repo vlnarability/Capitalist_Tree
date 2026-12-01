@@ -91,7 +91,10 @@ export const PROVISIONAL_TRAIT_MAGNITUDE_DEFAULT = 0.75;
 // per-tick state advances (the evaluation reads across many systems — cash,
 // biodiversity, generation count — so running it every tick is wasteful).
 // 60 ticks = 60 simulation minutes = 1 real minute at 1x speed.
-export const PROVISIONAL_ACHIEVEMENT_CHECK_INTERVAL_TICKS = 60;
+// PROMOTED to ./decided.ts as ACHIEVEMENT_CHECK_INTERVAL_TICKS (DR-14 Q7.5,
+// 2026-12-01). Re-exported here under the PROVISIONAL_ name for backward compat;
+// new code should import the unprefixed name from @capitalist-tree/shared.
+export { ACHIEVEMENT_CHECK_INTERVAL_TICKS as PROVISIONAL_ACHIEVEMENT_CHECK_INTERVAL_TICKS } from './decided.js';
 
 // ---------------------------------------------------------------------------
 // P11 (W18 / RV4-F-M6): shared achievement + objective thresholds. Pre-fix,

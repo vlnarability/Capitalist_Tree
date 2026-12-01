@@ -50,8 +50,12 @@ describe('P10c random rolling — throttle + eligibility', () => {
   it('triggerConditions gate eligibility — drought eligible only in a low-water region', () => {
     const base = freshState();
     // The drought definition requires `season in (summer, autumn)`; the engine
-    // default is day 0 (winter), so advance the clock into summer.
-    const summer: GameState = { ...base, clock: { ...base.clock, day: 180 } };
+    // default is day 0 (spring), so advance the clock into summer. Day 45 is
+    // summer in both the four-season + wet-dry calendars (W86/DR-14 Q2.6: event
+    // triggers now read `clock.season` — the TimeSystem-derived, climate-aware
+    // value — instead of a stale local 365-day derivation, so day + season must
+    // be set consistently here).
+    const summer: GameState = { ...base, clock: { ...base.clock, day: 45, season: 'summer' } };
     const eligible = collectEligibleEvents(summer);
     const droughtEligible = eligible.filter(
       (e) => e.definition.id === 'event:drought',

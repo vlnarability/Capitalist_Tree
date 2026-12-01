@@ -73,12 +73,15 @@ function playSoundId(events: readonly SimulationEvent[]): string | null {
 // ----------------------------------------------------------------------------
 
 describe('W68: sound registry', () => {
-  it('ships exactly 1 ambient + 3 SFX', () => {
+  it('ships exactly 2 ambients + 3 SFX', () => {
+    // W67 added the 2nd ambient (Forest Morning, cosmetic pack 2) to the
+    // registry W68 originally asserted at 1 ambient / 4 total. Updated
+    // 2026-12-01 to match the registry (2 ambients, 3 SFX, 5 total).
     const ambients = SOUNDS.filter((s) => s.kind === 'ambient');
     const sfx = SOUNDS.filter((s) => s.kind === 'sfx');
-    expect(ambients).toHaveLength(1);
+    expect(ambients).toHaveLength(2);
     expect(sfx).toHaveLength(3);
-    expect(SOUNDS).toHaveLength(4);
+    expect(SOUNDS).toHaveLength(5);
   });
 
   it('the ambient loops; SFX do not', () => {

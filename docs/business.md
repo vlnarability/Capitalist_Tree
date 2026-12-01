@@ -177,7 +177,7 @@ hardcoded in engine logic — the same pattern as `equipment/` and
 | 1     | processing    | `business:chemical-plant`         | `resource:chemicals`    | `['resource:minerals']`         | `['market:energy']` (buys energy; sells B2B) | `processing.ts` |
 | 1     | processing    | `business:sawmill`                | `resource:lumber`       | `['resource:timber']`           | `['market:energy']`                       | `processing.ts` |
 | 2     | manufacturing | `business:fertilizer-factory`     | `fertilizer:balanced-10-10-10` | `['resource:chemicals']` | `['market:fertilizer','market:energy']`   | `manufacturing.ts` |
-| 2     | manufacturing | `business:equipment-factory`      | `resource:equipment`    | `['resource:lumber','resource:steel']` | `['market:equipment','market:energy']` (R-P8-8 — equipment market deferred) | `manufacturing.ts` |
+| 2     | manufacturing | `business:equipment-factory`      | `resource:equipment`    | `['resource:lumber','resource:steel']` | `['market:equipment','market:energy']` (R-P8-8 — equipment market built, lazy-seeded; corrected W83/DR-14) | `manufacturing.ts` |
 | 3     | distribution  | `business:distribution-company`   | `fertilizer:balanced-10-10-10` (pass-through) | `['fertilizer:balanced-10-10-10']` | `['market:fertilizer','market:energy']` | `distribution.ts` |
 | 4     | retail        | `business:general-store`          | `fertilizer:balanced-10-10-10` (pass-through) | `['fertilizer:balanced-10-10-10']` | `['market:fertilizer','market:food','market:energy']` (R-P8-7 — retail markup) | `retail.ts` |
 | 5     | application   | `business:farm`                   | `resource:food`         | `['fertilizer:balanced-10-10-10','resource:seeds','resource:water']` | `['market:fertilizer','market:seeds','market:water','market:food','market:energy']` | `application.ts` |
@@ -905,19 +905,28 @@ stocked inventory that sells without spoilage/shrinkage, not the retail
 margin. Flagged in `retail.ts` at the GENERAL_STORE description + the
 `PROVISIONAL_BUSINESS_OPERATING_MARGIN` reference.
 
-### R-P8-8: 3 GDD §8.5 markets referenced by id but no live MarketState pre-seeded
+### R-P8-8: 3 GDD §8.5 markets — built (lazy-seeded), not deferred (W83 / DR-14)
+
+**Corrected 2026-12-01 (W83, DR-14 Tier 5 item 3):** the prior framing ("P3b
+deferred them") was stale. The equipment, labor, + land markets **are built** —
+`EQUIPMENT_MARKET`, `LABOR_MARKET`, + `LAND_MARKET` are real `MarketDefinition`
+objects in `packages/content/src/markets/` (registered in `ALL_MARKETS`,
+asserted in `markets.test.ts:91-93`) + auto-join the pricing/inflation pipeline
+on first encounter. Only the buy/hire/purchase *actions* + category-specific
+pricing models remain future work (noted in each market's description). The
+"deferred" label referred to lazy seeding, not to the markets being unbuilt.
 
 The equipment, labor, and land markets (GDD §8.5) are referenced by id in
 content (`business:equipment-factory.marketParticipation` includes
-`'market:equipment'`) but have no live `MarketState` entries in the initial
-state — P3b deferred them. They are created on first encounter via
-`clearMarkets` (`ensureDeferredMarkets` in `market.ts`) with their
-`PROVISIONAL_MARKET_PRICE_*` baselines + a registered `market:<id>`
-account. Until a business transacts in them (or `clearMarkets` runs), they
-do not exist in `state.economy.markets`. Flagged in `market.ts` at the
-`DEFERRED_MARKETS` declaration. A future phase may pre-seed them in
-`initial-state.ts` so the EconomySystem's `updateMarkets` mean-reverts
-them from tick 0.
+`'market:equipment'`) + have full `MarketDefinition`s, but have no live
+`MarketState` entries in the initial state — they are lazily seeded (not
+pre-seeded). They are created on first encounter via `clearMarkets`
+(`ensureDeferredMarkets` in `market.ts`) with their `PROVISIONAL_MARKET_PRICE_*`
+baselines + a registered `market:<id>` account. Until a business transacts in
+them (or `clearMarkets` runs), they do not exist in `state.economy.markets`.
+Flagged in `market.ts` at the `DEFERRED_MARKETS` declaration. A future phase may
+pre-seed them in `initial-state.ts` so the EconomySystem's `updateMarkets`
+mean-reverts them from tick 0.
 
 ---
 

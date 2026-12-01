@@ -5,7 +5,7 @@ against the actual codebase, git history, and review docs. Items are marked
 `[x]` (confirmed shipped) or `[ ]` (open). **This doc is updated as changes
 are confirmed in code** — see the changelog at the bottom.
 
-Last updated: 2026-11-25
+Last updated: 2026-12-01
 
 ---
 
@@ -50,7 +50,7 @@ Match by *description*, not number:
 
 ---
 
-## Real remaining gaps (23)
+## Remaining work (Phase A–C shipped; Phase D deferred-by-design; Phase E added 2026-12-01 per DR-14)
 
 ### 🔴 Phase A — Launch gates + quick wins
 
@@ -235,28 +235,196 @@ Match by *description*, not number:
 
 ### ⚪ Phase D — Deferred by design / post-launch — do NOT build now
 
-- [ ] **W71** analytics external adapter (DR-13: only if commercial release).
-- [ ] **W75** ProgressionSystem RNG fork (R-P9-1: lands when stochastic
-      mechanics arrive; deterministic today).
-- [ ] **W59** achievement real tracking (R-P9-5/6 deferred; proxies via
-      `totalSinks`/`ecosystemResilience`).
-- [ ] **W61** sell-tree non-original (P8+ multiple-trees; handler + error
-      class exist, throws `TreeSaleNotImplementedError`; needs valuation model).
-- [ ] **W70** per-tick profiler CI trend (profiler + perf-gate done
-      `aa07f83`; CI trend/dashboard missing — observation-driven, post-launch).
+- [ ] **W71** analytics external adapter (DR-13 / DR-14 Q3.1: only if commercial
+      release + a separate privacy DR). Decided-deferred.
+- [ ] **W75** stochastic progression mechanics (DR-14 Q7.1: random breakthroughs,
+      trait mutations). **Decided-deferred — progression stays deterministic.**
+      Note: DR-6 deterministic RNG stream isolation is a *separate* architectural
+      concern, NOT abandoned — see W88 in Phase E.
+- [ ] **W61** sell-tree non-original (DR-14 Q6.2: single-tree model — no
+      non-original trees exist). **Decided not-built.** The handler +
+      `TreeSaleNotImplementedError` stay as a `throw`.
+- [ ] **W70** per-tick profiler CI trend (profiler + perf-gate done `aa07f83`;
+      CI trend/dashboard missing — observation-driven, post-launch, DR-14 Q16.1).
+
+### 🟣 Phase E — Decision-sweep implementation (DR-14, 2026-12-01)
+
+The open design queue is closed (DR-14 in `docs/reviews/DECISIONS.md`). These
+are the implementation items the sweep produced — the 100yr launch-gate, the two
+Tier 5 reconciliation fixes, the Tier 2 constant promotion, + the larger Tier 3
+work. Ordered by dependency/risk.
+
+- [ ] **W82** 100yr balance validation — **launch-gate** (DR-14 qualification 2).
+      **Smoke-verified 2026-12-01** — `_w57-long-horizon-100yr.test.ts` at
+      `DR1_HORIZON_YEARS=1` (30.8s, report at
+      `download/dr1-long-horizon-100yr-report.md`): runner is correct + writes the
+      checkpoint report (tree alive, cash/env tracked, collapse flags set). The
+      full 100yr run (~45min–2hr, machine-dependent; the runner header says ~2hr)
+      is NOT runnable in-sandbox — run in CI:
+      `DR1_HORIZON_YEARS=100 npx vitest run packages/simulation/test/_w57-long-horizon-100yr.test.ts`
+      (temporarily comment the `vitest.config.ts` exclude line first — vitest
+      applies excludes even when a file is passed explicitly). On PASS: promote
+      the DR-1 balance/economy constants to `decided.ts` + activate the
+      `moneySupplyGrowth` growable cap (W58b). Until then both stay provisional.
+      The existing 5yr/25yr legs are necessary but not sufficient.
+- [x] **W83** P8-8 doc/code reconciliation (Tier 5 item 3). **DONE 2026-12-01** —
+      corrected `docs/business.md` R-P8-8 section: the equipment/labor/land
+      markets ARE built (`MarketDefinition`s in `ALL_MARKETS`, asserted in
+      `markets.test.ts`); only the buy/hire/purchase actions + category pricing
+      are deferred. The "deferred" label referred to lazy seeding.
+- [x] **W84** R-P10-6 targeted-clone invariant test (Tier 5 item 12). **DONE
+      2026-12-01** — added `packages/simulation/test/w84-targeted-clone.test.ts`
+      (13 tests): each of the 12 default systems shares the majority of its
+      top-level slices by reference (===) — a regression to a full
+      `structuredClone(state)` would share 0 + fail immediately. + count guard.
+- [~] **W85** Tier 2 provisional-constant promotion batch — **PARTIAL 2026-12-01**.
+      - [x] **Done (2 shared constants):** `PROVISIONAL_ACHIEVEMENT_CHECK_INTERVAL_TICKS`
+        (Q7.5) + `PROVISIONAL_REGIONAL_AGGREGATION_WEIGHTS` (Q14.1) promoted to
+        `decided.ts` as `ACHIEVEMENT_CHECK_INTERVAL_TICKS` /
+        `REGIONAL_AGGREGATION_WEIGHTS` (pure re-export under the old PROVISIONAL_
+        names for backward compat; no value change, no consumer rewrite). sim
+        typecheck ✓ + 1285/1285 ✓.
+      - [ ] **Staged (3 local-sim constants — cross-package import rewiring):**
+        Q7.6 `PROVISIONAL_PRESTIGE_MULTIPLIER_PER_GENERATION` (local in
+        `simulation/src/progression/prestige.ts:80`), Q14.2
+        `PROVISIONAL_POLICY_ADJUSTMENT_RATE` (local in
+        `simulation/src/events/global.ts:82`), Q9.5
+        `BUSINESS_VALUATION_INTERVAL_SECONDS` (local in
+        `simulation/src/business/valuation.ts:65`). Each: add to `decided.ts`, add
+        a backward-compat re-export to `provisional.ts`, replace the local `const`
+        with an import from `@capitalist-tree/shared` (keep the old name). Q8.4
+        `daylightFactor` is a function (no promotion — "keep the proxy" stands).
+        Q12.1 rendering provisionals + Q14.3/Q14.4 climate/market tuning follow
+        the same pattern. Q5.5 canopy curve is a value change (piecewise). EXCEPT
+        DR-1 balance constants + moneySupplyGrowth (gated on W82).
+- [x] **W86** unify `events/random.ts` `seasonFromDay` (Q2.6). **DONE
+      2026-12-01** — deleted the local 365-day `seasonFromDay`; event triggers
+      now read `state.clock.season` (the TimeSystem-derived, climate-aware
+      120-day value). Fixed the stale assumption in `events-random.test.ts`
+      (day 45 = summer in both four-season + wet-dry calendars). sim 1285 ✓.
+- [x] **W87** drop the stale "P4c environment+currency rendering refinements
+      (TBD)" tracker (Q12.4). **DONE 2026-12-01** — `docs/rendering.md` P4c row
+      marked Dropped (W67 cosmetic catalog + W64/W65 renderers shipped the
+      substantive parts).
+- [ ] **W88** DR-6 deterministic RNG stream isolation as architecture (DR-14
+      qualification 1). Persist `rngStreams` sub-streams for the systems that
+      lack them, independent of whether stochastic mechanics arrive. **Findings
+      (2026-12-01):** `rngStreamsSchema` (`shared/src/schemas/game-state.ts:32`)
+      currently has only a `weather` stream. Systems that fork from the root RNG
+      today: AutomationSystem (`systems/automation.ts:112`) + BiologySystem
+      (`biology-system.ts:267,332`). Systems that deliberately DON'T fork (to
+      avoid perturbing the root — `Rng.fork()` advances the root by one draw BY
+      DESIGN): Business (`business.ts:54`), Environment
+      (`environment.ts:322`), Events (`events.ts:138`), Progression
+      (`progression.ts:95`). **Approach (staged, low-risk first):** (a) extend
+      `rngStreamsSchema` to add progression/environment/business/automation slots
+      + a v19→v20 migration backfill (additive, zero behavior change — slots
+      exist but unused); (b) wire ONE forking system (Automation) to read its
+      persisted stream instead of root-forking — **HIGH RISK: the P7d/P8b
+      determinism tests pin the exact RNG sequences; re-baselining them is the
+      real cost.** Do (a) alone first as the foundation; (b) when stochastic
+      mechanics are wanted OR the determinism tests are re-baselined.
+- [ ] **W89** achievement real tracking — cumulative-extraction ledger (Q7.3).
+      **Findings (2026-12-01):** the Last Tree achievement
+      (`simulation/src/progression/achievements.ts:294-300`) proxies cumulative
+      extraction by `economy.totalSinks` — but totalSinks is the monetary
+      conservation counter (money destroyed via taxes/expenses), NOT extraction.
+      The real extraction happens at: business operations (extraction-level
+      businesses produce lumber/minerals/water each operate cycle — diffuse across
+      the market system) + the one-shot `cut-down-tree` handler (terminal — fells
+      the original tree, can't accumulate). **Approach:** add
+      `economy.cumulativeExtraction: string` (bigint) + v19→v20 migration
+      (backfill '0'); increment at the resource-market sale point when the sold
+      resource is a primary extracted resource (lumber/minerals/water — the
+      clearest single increment site, captures all three); wire the Last Tree
+      eval to use it instead of totalSinks; + test.
+- [ ] **W90** achievement real tracking — Natural Balance stability check (Q7.4).
+      **Findings (2026-12-01):** the Natural Balance achievement
+      (`simulation/src/progression/achievements.ts:310-316`) proxies "ecosystem
+      self-sustaining" by `ecosystemResilience > 0.8` (a composite, not a
+      stability-over-time check). **Approach:** add a yearly stability-history
+      field to `eventState.global` (array of last N yearly
+      biodiversity+forestCoverage snapshots); record a snapshot once per sim-year
+      (in the EnvironmentSystem or GlobalEventSystem — the clear single increment
+      point); the Natural Balance eval checks the window is stable/rising with no
+      player intervention; + v19→v20 migration (backfill empty) + test. Cleaner
+      single-point increment than W89 (yearly snapshot vs diffuse extraction).
+- [ ] **W91** Tier 3 modeling refinements (the larger lifts, batch by system):
+      Q7.2 (research-unlock gating on equipment/business capabilities), Q8.6
+      (`insufficient-energy` automation reason), Q8.7 (slow-release fertilizer),
+      Q8.8 (verify soil pH/compaction/microbial modeled vs stubbed), Q9.3
+      (per-input `consumptionRatios`), Q9.4 (fractional accumulators for
+      sub-minor-unit accrual), Q9.7 (severance on lay-off), Q10.1
+      (`apply-water`/`apply-fertilizer` inventory consumption — currently a
+      no-op on inventory), Q10.2 (CPI-weighted inflation index), Q11.1 (wire
+      in-step events through `SystemContext` — event-triggered policies always
+      fire `condition-not-met` today), Q11.3 (`landUse` accumulator for
+      `landDisturbance`), Q11.5 (derive `resourceConsumption` at
+      `purchase-equipment`), Q12.3 (verify/build dynamic screen-reader
+      description), Q13.2 (auto-dismiss non-actionable notifications), Q15.1
+      (Page Visibility sim-pause — preferred race mitigation; BLOCK stays for
+      launch), Q5.2 (smokestacks/sun/haze scene feedback).
+      **Findings (Q10.1, investigated 2026-12-01):** the `apply-water`
+      (`actions/handlers.ts:437`) + `apply-fertilizer` (`:486`) handlers are
+      deliberately free — their comments say "P3's EconomySystem will handle the
+      purchase transaction when the irrigation action is wired into the economy."
+      Wiring inventory consumption changes the action contract (the
+      `ApplyWaterAction` payload would need a water-item source field; existing
+      tests that apply water without inventory setup would break). Not a safe
+      add-on — needs its own focused pass + an inventory-acquisition path
+      (buy-water or collect-rainwater) so the player can actually obtain water
+      items first.
+- [ ] **W92** Tier 2 cosmetic line — environment/background skins (Q4.1:
+      time-of-day moods + biome backdrops), then tree skins. Reuses the W67
+      catalog infra. Deferred Phase 4 cosmetics stay gated on commercial release
+      (Q4.2); extra save slots tied to payment forbidden (Q4.3).
 
 ---
 
 ## Launch-readiness verdict
 
-With Phase A done, the only true launch-gate left is **W72's warn-vs-block
-re-review decision** — W57's DR-1 targets already pass at 5yr
-(`DECISIONS.md:245`). Everything in B/C/D is depth/polish, not gating.
+With Phase A done + W72 resolved (BLOCK retained), the only true launch-gate
+left is **W82 — the 100yr balance validation run** (DR-14 qualification 2): the
+DR-1 balance/economy constants + the `moneySupplyGrowth` cap stay provisional
+until the on-demand 100yr runner passes. W57's DR-1 targets already pass at 5yr
++ 25yr (`DECISIONS.md:243`) — necessary but not sufficient. Everything else in
+B/C/D/E is depth/polish/implementation, not gating.
 
 ---
 
 ## Changelog
 
+- 2026-12-01 — **DR-14 design-decision sweep**: 62 open decisions across 16
+  topics resolved (all accepted defaults + 3 binding qualifications). The open
+  design queue is closed; implementation moves to Phase E. See DECISIONS.md
+  §DR-14. GAP-17/31/28 resolution banners added; Tier 5 re-verified against code
+  (10 verified, 1 partial → W84, 1 not-verified → W83).
+- 2026-12-01 — **W82** 100yr launch-gate smoke-verified: the
+  `_w57-long-horizon-100yr.test.ts` runner at `DR1_HORIZON_YEARS=1` (30.8s)
+  produces a well-formed checkpoint report at
+  `download/dr1-long-horizon-100yr-report.md`. The full 100yr run (~45min–2hr) is
+  a CI job (exceeds the sandbox limit); the exact command + the
+  vitest.config.ts exclude-toggle are documented in the W82 entry. The gate
+  itself (promote DR-1 constants + activate moneySupplyGrowth cap) stays open
+  until the 100yr run passes in CI.
+- 2026-12-01 — **W85** (partial) Tier 2 constant promotion: promoted
+  `PROVISIONAL_ACHIEVEMENT_CHECK_INTERVAL_TICKS` (Q7.5) +
+  `PROVISIONAL_REGIONAL_AGGREGATION_WEIGHTS` (Q14.1) to `decided.ts` (pure
+  re-export, no value change). 3 local-sim constants (prestige/policy/valuation)
+  staged — need cross-package import rewiring. sim typecheck ✓ + 1285/1285 ✓.
+- 2026-12-01 — **W83** P8-8 doc reconciliation: business.md R-P8-8 section
+  corrected (equipment/labor/land markets ARE built, lazily seeded — not
+  deferred).
+- 2026-12-01 — **W84** R-P10-6 targeted-clone invariant test added
+  (`w84-targeted-clone.test.ts`, 13 tests) — each system shares the majority of
+  its slices by reference (no full per-tick deep-clone).
+- 2026-12-01 — **W86** events/random.ts seasonFromDay unified to the 120-day
+  calendar — deleted the local 365-day derivation; event triggers now read
+  `state.clock.season` (climate-aware). Fixed events-random.test.ts assumption.
+- 2026-12-01 — **W87** rendering.md P4c "TBD" tracker dropped (W67/W65 shipped
+  the substantive parts).
+- 2026-12-01 — fixed pre-existing w68-audio count staleness (W67 added a 2nd
+  ambient; test now asserts 2 ambients + 3 SFX + 5 total). sim suite 1285/1285 ✓.
 - 2026-11-25 — initial audit + roadmap created.
 - 2026-11-25 — W72 RESOLVED: concurrent-tab BLOCK retained for launch; DR-10
   re-reviewed with post-launch revisit criterion.

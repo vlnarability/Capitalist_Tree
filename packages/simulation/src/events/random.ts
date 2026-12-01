@@ -118,14 +118,11 @@ export function createEventSubRng(state: GameState, currentTick: number): Rng {
 // strings; GDD §10.3 / §8.5)
 // ---------------------------------------------------------------------------
 
-/** Derive the current season from the clock day-of-year. */
-function seasonFromDay(day: number): 'spring' | 'summer' | 'autumn' | 'winter' {
-  const doy = day % 365;
-  if (doy >= 60 && doy < 152) return 'spring';
-  if (doy >= 152 && doy < 244) return 'summer';
-  if (doy >= 244 && doy < 335) return 'autumn';
-  return 'winter';
-}
+// W86 / DR-14 Q2.6: the local seasonFromDay (365-day year) was deleted — it was
+// inconsistent with the game's 120-day calendar. The current season is read
+// directly from `state.clock.season` below, which the TimeSystem derives each
+// tick from the 120-day calendar + the climate's seasonality (see
+// time-system.ts `seasonFromDay`). GAP-17 caveat resolved.
 
 /** Compare two numbers with a textual operator. */
 function compare(a: number, op: string, b: number): boolean {
@@ -193,7 +190,7 @@ function evaluateCondition(
   // season membership / equality.
   const seasonMatch = trimmed.match(/^season\s*(==|in)\s*\(?\s*([a-z,\s]+)\)?$/);
   if (seasonMatch) {
-    const current = seasonFromDay(state.clock.day);
+    const current = state.clock.season;
     const list = group(seasonMatch, 2).split(/[,\s]+/).filter(Boolean);
     return list.includes(current);
   }

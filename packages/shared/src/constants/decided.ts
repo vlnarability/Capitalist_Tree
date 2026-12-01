@@ -95,3 +95,34 @@ export const SPEED_MULTIPLIERS: readonly number[] = [
 // balance rate; the balance rates that depend on it stay provisional.
 export const DAYS_PER_SEASON = 30;
 export const DAYS_PER_YEAR = DAYS_PER_SEASON * 4; // 120
+
+// ---------------------------------------------------------------------------
+// DR-14 (2026-12-01) — expanded promotion scope: tested tuning constants.
+//
+// The W73 scope above (structural/foundational only) is extended by DR-14 to
+// include tuning constants whose values are exercised by the DR-1 bot + the
+// long-horizon runners + are no longer subject to the tuning loop. Balance/
+// economy rates (starting cash, inflation, interest, moneySupplyGrowth cap)
+// REMAIN provisional — gated on the W82 100yr run (DR-14 qualification 2).
+// Each promoted constant below is re-exported from its original constants file
+// under the old PROVISIONAL_ name for backward compat; new code should import
+// the unprefixed names. Retune after playtest.
+// ---------------------------------------------------------------------------
+
+// DECIDED (promoted from PROVISIONAL_ACHIEVEMENT_CHECK_INTERVAL_TICKS —
+// DR-14 Q7.5, 2026-12-01). The ProgressionSystem achievement-evaluation
+// throttle: re-evaluate every 60 ticks (60 sim-minutes = 1 real minute at 1x).
+// A settled cadence (the evaluation reads across many systems — cash,
+// biodiversity, generation count — so per-tick is wasteful); exercised by the
+// DR-1 bot + achievement tests. Re-exported from progression.ts under the
+// PROVISIONAL_ name for backward compat.
+export const ACHIEVEMENT_CHECK_INTERVAL_TICKS = 60;
+
+// DECIDED (promoted from PROVISIONAL_REGIONAL_AGGREGATION_WEIGHTS — DR-14
+// Q14.1, 2026-12-01). Regional indicators aggregate population-weighted (a
+// populous region's collapsing ecosystem weighs heavily on the global average —
+// GDD §10.2 "A healthy global average must not conceal a collapsing local
+// ecosystem"); `'area'` is the alternative. Population-weighting is the standard
+// + settled choice; exercised by the EventSystem + regional tests. Re-exported
+// from events.ts under the PROVISIONAL_ name for backward compat.
+export const REGIONAL_AGGREGATION_WEIGHTS = 'population' as 'population' | 'area';

@@ -141,7 +141,10 @@ export const PROVISIONAL_LOBBY_INFLUENCE_RATE = 0.05;
 // scheme; `'area'` is the alternative (weight by land area). PROVISIONAL —
 // final scheme depends on playtesting which weighting best surfaces local
 // collapse.
-export const PROVISIONAL_REGIONAL_AGGREGATION_WEIGHTS = 'population' as 'population' | 'area';
+// PROMOTED to ./decided.ts as REGIONAL_AGGREGATION_WEIGHTS (DR-14 Q14.1,
+// 2026-12-01). Re-exported here under the PROVISIONAL_ name for backward compat;
+// new code should import the unprefixed name from @capitalist-tree/shared.
+export { REGIONAL_AGGREGATION_WEIGHTS as PROVISIONAL_REGIONAL_AGGREGATION_WEIGHTS } from './decided.js';
 
 // PROVISIONAL (GDD §17: Environmental recovery timescales)
 //
