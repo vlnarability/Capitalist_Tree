@@ -261,7 +261,17 @@ export function testState(treeOverrides: Partial<TreeState> = {}): GameState {
     },
     history: { snapshots: [], archive: [] },
     rngState: [0, 0, 0, 0],
-    rngStreams: { weather: [0, 0, 0, 0] },
+    // W88(a): the progression/environment/business/automation sub-stream slots
+    // are part of rngStreams (foundation for W88(b); UNUSED — zero state).
+    // Populated explicitly so the deep-equal round-trip holds (mirrors
+    // initialState + the shared _helpers fixture).
+    rngStreams: {
+      weather: [0, 0, 0, 0],
+      progression: [0, 0, 0, 0],
+      environment: [0, 0, 0, 0],
+      business: [0, 0, 0, 0],
+      automation: [0, 0, 0, 0],
+    },
     scheduler: { events: [] },
   };
 }

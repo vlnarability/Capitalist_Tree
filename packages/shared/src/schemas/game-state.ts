@@ -26,12 +26,55 @@ import { eventStateSchema } from './event-system.js';
  * survives save/load so the weather sequence is reproducible given
  * seed + sequence number (TDD §18.3). See `docs/simulation.md` §6 note.
  *
- * Future systems that need persistent sub-streams (e.g. a pest-outbreak
- * RNG in P6+) add fields here.
+ * W88(a) (DR-14 qualification 1 / DR-6, 2026-12-02) adds the
+ * `progression` / `environment` / `business` / `automation` slots as the
+ * schema foundation for persisting those systems' sub-streams. The slots are
+ * currently UNUSED — no system reads or writes them yet (zero behavior
+ * change). They exist so W88(b) can wire a forking system (Automation /
+ * Progression / Environment / Business) to persist its sub-stream here
+ * instead of root-forking each tick, without a further schema change. Each
+ * slot is initialized to the zero state `[0,0,0,0]` (signals "uninitialized —
+ * fork from root to seed it", mirroring WeatherSystem's zero-check at
+ * `weather-system.ts:90`); the v21→v22 migration backfills them on legacy
+ * saves. HIGH RISK note: W88(b) — actually wiring a forking system to read
+ * its persisted slot — is deferred because the P7d/P8b determinism tests pin
+ * the exact RNG sequences; re-baselining them is the real cost. W88(a) is
+ * additive only.
  */
 export const rngStreamsSchema = z.object({
-  /** Persisted RNG sub-stream for WeatherSystem. */
+  /** Persisted RNG sub-stream for WeatherSystem (P2). */
   weather: rngStateSchema,
+  /**
+   * Persisted RNG sub-stream slot for the ProgressionSystem (W88(a) foundation
+   * — UNUSED). Reserved for W88(b) to wire Progression's sub-stream here
+   * instead of root-forking (`progression.ts:95` deliberately doesn't fork
+   * today). Zero `[0,0,0,0]` = uninitialized; a system reading it forks from
+   * root to seed it (mirroring WeatherSystem).
+   */
+  progression: rngStateSchema,
+  /**
+   * Persisted RNG sub-stream slot for the EnvironmentSystem (W88(a) foundation
+   * — UNUSED). Reserved for W88(b) to wire Environment's sub-stream here
+   * instead of root-forking (`environment.ts:322` deliberately doesn't fork
+   * today). Zero `[0,0,0,0]` = uninitialized.
+   */
+  environment: rngStateSchema,
+  /**
+   * Persisted RNG sub-stream slot for the BusinessSystem (W88(a) foundation
+   * — UNUSED). Reserved for W88(b) to wire Business's sub-stream here instead
+   * of root-forking (`business.ts:54` deliberately doesn't fork today).
+   * Zero `[0,0,0,0]` = uninitialized.
+   */
+  business: rngStateSchema,
+  /**
+   * Persisted RNG sub-stream slot for the AutomationSystem (W88(a) foundation
+   * — UNUSED). AutomationSystem DOES fork from the root each tick today
+   * (`systems/automation.ts:112`) but does NOT persist the sub-stream (its
+   * fork is stateless per-step — see the `@provisional` note at
+   * `automation.ts:15-19`); this slot is the foundation for W88(b) to persist
+   * it. Zero `[0,0,0,0]` = uninitialized.
+   */
+  automation: rngStateSchema,
 });
 export type RngStreams = z.infer<typeof rngStreamsSchema>;
 
@@ -72,8 +115,17 @@ export const gameStateSchema = z
     rngVersion: z.union([z.literal(1), z.literal(2)]).default(1),
     scheduler: schedulerStateSchema,
     // P2 addition: per-system RNG sub-streams that need to survive save/load
-    // (TDD §18.3). Currently only WeatherSystem needs this.
-    rngStreams: rngStreamsSchema.default(() => ({ weather: [0, 0, 0, 0] as [number, number, number, number] })),
+    // (TDD §18.3). WeatherSystem's is populated at init (forked from root);
+    // the W88(a) progression/environment/business/automation slots are
+    // initialized to the zero state (UNUSED — foundation for W88(b); zero =
+    // "uninitialized, fork from root to seed", mirroring WeatherSystem).
+    rngStreams: rngStreamsSchema.default(() => ({
+      weather: [0, 0, 0, 0] as [number, number, number, number],
+      progression: [0, 0, 0, 0] as [number, number, number, number],
+      environment: [0, 0, 0, 0] as [number, number, number, number],
+      business: [0, 0, 0, 0] as [number, number, number, number],
+      automation: [0, 0, 0, 0] as [number, number, number, number],
+    })),
     // P10a (v13): EventSystem state (slot #12 — TDD line 200 "EventSystem:
     // Simulation events and consequences"; GDD §10 Environment, §148-152
     // influence over regional/global markets/governments/regulations/

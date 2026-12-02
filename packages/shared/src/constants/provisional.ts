@@ -404,7 +404,14 @@ export const PROVISIONAL_INITIAL_INTEREST_RATE = 0;
 // `eventState.global.stabilityHistory`: yearly env-indicator snapshots for the
 // sliding-window stability check, replacing the static ecosystemResilience>0.8
 // proxy; the v20→v21 migration backfills []).
-export const CURRENT_SCHEMA_VERSION = 21;
+// Bumped to 22 in W88(a) (DR-6 RNG stream isolation foundation — extended
+// `rngStreams` with progression/environment/business/automation sub-stream
+// slots; the v21→v22 migration backfills each to the zero `[0,0,0,0]` state.
+// Additive + zero behavior change — the slots are UNUSED in W88(a); they exist
+// as the schema foundation for W88(b), which will wire a forking system to
+// persist its sub-stream. W88(b) is deferred — the P7d/P8b determinism tests
+// pin the exact RNG sequences + re-baselining them is the real cost).
+export const CURRENT_SCHEMA_VERSION = 22;
 
 // Used by migration tests to exercise the v0 -> v1 path. Real saves are
 // always written at CURRENT_SCHEMA_VERSION.

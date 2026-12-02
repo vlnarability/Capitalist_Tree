@@ -1483,8 +1483,49 @@ describe('MigrationRegistry', () => {
     expect(out).toEqual(v21State);
   });
 
-  it('v21 is the current schema version', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(21);
+  it('v21 -> v22 migration backfills the progression/environment/business/automation rngStreams slots (W88a)', () => {
+    // A v21 save predates W88(a) — its rngStreams has only `weather`.
+    const v21State = freshState();
+    const withoutSlots = {
+      ...v21State,
+      rngStreams: { weather: v21State.rngStreams.weather },
+    } as unknown as GameState;
+    const out = migrations.migrate(withoutSlots, 21, CURRENT_SCHEMA_VERSION);
+    expect(out.rngStreams.progression).toEqual([0, 0, 0, 0]);
+    expect(out.rngStreams.environment).toEqual([0, 0, 0, 0]);
+    expect(out.rngStreams.business).toEqual([0, 0, 0, 0]);
+    expect(out.rngStreams.automation).toEqual([0, 0, 0, 0]);
+    // The existing weather slot is preserved verbatim.
+    expect(out.rngStreams.weather).toEqual(v21State.rngStreams.weather);
+  });
+
+  it('v21 -> v22 migration is idempotent on a v22 save (all slots already present)', () => {
+    const v22State = freshState();
+    const out = migrations.migrate(v22State, 21, CURRENT_SCHEMA_VERSION);
+    expect(out).toEqual(v22State);
+  });
+
+  it('v21 -> v22 migration preserves hand-patched non-zero slot values', () => {
+    // A hand-patched save that already has a non-zero slot keeps it (the
+    // migration only backfills MISSING slots).
+    const v21State = freshState();
+    const handPatched = {
+      ...v21State,
+      rngStreams: {
+        weather: v21State.rngStreams.weather,
+        progression: [1, 2, 3, 4],
+        // environment/business/automation absent → backfilled to zero.
+      },
+    } as unknown as GameState;
+    const out = migrations.migrate(handPatched, 21, CURRENT_SCHEMA_VERSION);
+    expect(out.rngStreams.progression).toEqual([1, 2, 3, 4]); // preserved
+    expect(out.rngStreams.environment).toEqual([0, 0, 0, 0]); // backfilled
+    expect(out.rngStreams.business).toEqual([0, 0, 0, 0]); // backfilled
+    expect(out.rngStreams.automation).toEqual([0, 0, 0, 0]); // backfilled
+  });
+
+  it('v22 is the current schema version', () => {
+    expect(CURRENT_SCHEMA_VERSION).toBe(22);
   });
 
   it('v12 -> v13 migration is a defensive no-op on the environment derivation when world.environment is missing', () => {

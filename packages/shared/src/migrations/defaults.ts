@@ -147,12 +147,25 @@ const v2ToV3: Migration = (state: GameState): GameState => {
 const v3ToV4: Migration = (state: GameState): GameState => {
   const out: GameState = { ...state };
 
-  // 1. rngStreams.weather (top-level addition).
+  // 1. rngStreams.weather (top-level addition). The W88(a) progression/
+  // environment/business/automation slots are also seeded to the zero state
+  // here — the `Migration` type is `(GameState) => GameState` against the
+  // CURRENT schema, so a freshly-created rngStreams must satisfy the full
+  // v22 shape. The 4 W88(a) slots are UNUSED (zero = "uninitialized, fork
+  // from root to seed"); seeding them here is equivalent to what the v21→v22
+  // migration backfills, so a v3 save migrated all the way to v22 already
+  // carries them + the v21→v22 step no-ops.
   const rngStreams = out.rngStreams as { weather?: unknown } | undefined;
   const isRngState =
     Array.isArray(rngStreams?.weather) && (rngStreams!.weather as unknown[]).length === 4;
   if (!isRngState) {
-    out.rngStreams = { weather: [0, 0, 0, 0] };
+    out.rngStreams = {
+      weather: [0, 0, 0, 0],
+      progression: [0, 0, 0, 0],
+      environment: [0, 0, 0, 0],
+      business: [0, 0, 0, 0],
+      automation: [0, 0, 0, 0],
+    };
   }
 
   // 2. world.weather — backfill the entire WeatherState if missing.
@@ -1497,3 +1510,51 @@ const v20ToV21: Migration = (state: GameState): GameState => {
 };
 
 migrations.register(20, v20ToV21);
+
+// W88(a): v21 -> v22 migration. Extends `rngStreams` with the
+// progression/environment/business/automation sub-stream slots (DR-14
+// qualification 1 / DR-6 — TDD §18.3). The slots are UNUSED in W88(a) (no
+// system reads or writes them — zero behavior change); they exist as the
+// schema foundation so W88(b) can wire a forking system to persist its
+// sub-stream here without a further schema change. Pre-v22 saves have only
+// `rngStreams.weather`; backfill each new slot to the zero state `[0,0,0,0]`
+// (signals "uninitialized — fork from root to seed it", mirroring
+// WeatherSystem's zero-check at weather-system.ts:90). Idempotent: a save that
+// already has a slot keeps its value. Additive + zero behavior change — W88(b)
+// (wiring a forking system to read its persisted slot) is deferred because the
+// P7d/P8b determinism tests pin the exact RNG sequences; re-baselining them is
+// the real cost.
+const v21ToV22: Migration = (state: GameState): GameState => {
+  const out: GameState = { ...state };
+  // A pre-v22 save has only `weather`. Cast to an optional-new-slots view
+  // (preserving the other streams via intersection) to check each new slot,
+  // then create a fresh rngStreams object (don't mutate the input).
+  type StreamsPreV22 = typeof out.rngStreams & {
+    progression?: unknown;
+    environment?: unknown;
+    business?: unknown;
+    automation?: unknown;
+  };
+  const streams = out.rngStreams as StreamsPreV22;
+  const ZERO: [number, number, number, number] = [0, 0, 0, 0];
+  // Only rebuild if at least one new slot is missing (avoids a needless new
+  // object on an already-v22 save — keeps the idempotent deep-equal test
+  // exact).
+  if (
+    streams.progression === undefined ||
+    streams.environment === undefined ||
+    streams.business === undefined ||
+    streams.automation === undefined
+  ) {
+    out.rngStreams = {
+      ...streams,
+      progression: streams.progression ?? ZERO,
+      environment: streams.environment ?? ZERO,
+      business: streams.business ?? ZERO,
+      automation: streams.automation ?? ZERO,
+    } as typeof out.rngStreams;
+  }
+  return out;
+};
+
+migrations.register(21, v21ToV22);

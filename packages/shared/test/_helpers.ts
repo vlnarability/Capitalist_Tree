@@ -196,7 +196,18 @@ export function baseState(overrides: Partial<GameState> = {}): GameState {
     // The fixture mirrors the current GameState shape so idempotency tests
     // see the rngVersion field.
     rngVersion: 2,
-    rngStreams: { weather: [0, 0, 0, 0] },
+    // W88(a): the progression/environment/business/automation sub-stream slots
+    // are part of rngStreams (foundation for W88(b); UNUSED — zero state =
+    // "uninitialized, fork from root to seed"). Populated explicitly here so the
+    // deep-equal round-trip + the migration idempotency tests hold (mirrors
+    // initialState).
+    rngStreams: {
+      weather: [0, 0, 0, 0],
+      progression: [0, 0, 0, 0],
+      environment: [0, 0, 0, 0],
+      business: [0, 0, 0, 0],
+      automation: [0, 0, 0, 0],
+    },
     scheduler: { events: [] },
     // P10a (v13): EventSystem state (slot #12). The full v13 shape is
     // populated explicitly so the deep-equal round-trip

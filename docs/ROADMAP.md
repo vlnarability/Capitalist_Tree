@@ -316,7 +316,7 @@ work. Ordered by dependency/risk.
       (TBD)" tracker (Q12.4). **DONE 2026-12-01** — `docs/rendering.md` P4c row
       marked Dropped (W67 cosmetic catalog + W64/W65 renderers shipped the
       substantive parts).
-- [ ] **W88** DR-6 deterministic RNG stream isolation as architecture (DR-14
+- [~] **W88** DR-6 deterministic RNG stream isolation as architecture (DR-14
       qualification 1). Persist `rngStreams` sub-streams for the systems that
       lack them, independent of whether stochastic mechanics arrive. **Findings
       (2026-12-01):** `rngStreamsSchema` (`shared/src/schemas/game-state.ts:32`)
@@ -326,14 +326,27 @@ work. Ordered by dependency/risk.
       avoid perturbing the root — `Rng.fork()` advances the root by one draw BY
       DESIGN): Business (`business.ts:54`), Environment
       (`environment.ts:322`), Events (`events.ts:138`), Progression
-      (`progression.ts:95`). **Approach (staged, low-risk first):** (a) extend
-      `rngStreamsSchema` to add progression/environment/business/automation slots
-      + a v19→v20 migration backfill (additive, zero behavior change — slots
-      exist but unused); (b) wire ONE forking system (Automation) to read its
-      persisted stream instead of root-forking — **HIGH RISK: the P7d/P8b
-      determinism tests pin the exact RNG sequences; re-baselining them is the
-      real cost.** Do (a) alone first as the foundation; (b) when stochastic
-      mechanics are wanted OR the determinism tests are re-baselined.
+      (`progression.ts:95`). **Approach (staged, low-risk first):**
+      - [x] **(a) DONE 2026-12-02** — extended `rngStreamsSchema` with
+        `progression` / `environment` / `business` / `automation` slots (all
+        `rngStateSchema`, required — matching the existing `weather` slot's
+        treatment) + a v21→v22 migration backfill (each new slot → zero
+        `[0,0,0,0]` = "uninitialized, fork from root to seed", mirroring
+        WeatherSystem's zero-check). Bumped `CURRENT_SCHEMA_VERSION` to 22.
+        Additive + zero behavior change: NO system reads or writes the new
+        slots yet. The init factory (`initial-state.ts:459`), the schema
+        object-default (`game-state.ts:76`), the shared test fixture
+        (`_helpers.ts:199`), the biology test fixture (`_biology-helpers.ts:264`),
+        + the v3→v4 migration (`defaults.ts:155`) all seed the 4 new slots to
+        zero so the deep-equal round-trip + migration idempotency tests hold.
+        +3 migration tests (backfill / idempotent / hand-patched-preserve).
+        shared + sim typecheck ✓; shared + sim suite 1368/1368 ✓ (shared 80,
+        sim 1288).
+      - [ ] **(b) DEFERRED (high-risk)** — wire ONE forking system (Automation)
+        to read its persisted stream instead of root-forking. **HIGH RISK: the
+        P7d/P8b determinism tests pin the exact RNG sequences; re-baselining
+        them is the real cost.** Do (b) when stochastic mechanics are wanted OR
+        the determinism tests are re-baselined.
 - [x] **W89** achievement real tracking — cumulative-extraction ledger (Q7.3).
       **DONE 2026-12-01** — added `economy.cumulativeExtraction` (string bigint)
       + v19→v20 migration (backfill `'0'`) + bumped `CURRENT_SCHEMA_VERSION` to
@@ -425,6 +438,18 @@ B/C/D/E is depth/polish/implementation, not gating.
 
 ## Changelog
 
+- 2026-12-02 — **W88(a)** DR-6 RNG stream isolation foundation: extended
+  `rngStreamsSchema` with `progression` / `environment` / `business` /
+  `automation` sub-stream slots (all `rngStateSchema`, required — matching the
+  existing `weather` slot) + a v21→v22 migration backfill (each → zero
+  `[0,0,0,0]` = "uninitialized, fork from root to seed"). Bumped
+  `CURRENT_SCHEMA_VERSION` to 22. Additive + zero behavior change — NO system
+  reads or writes the new slots yet (W88(b), the actual forking-system wiring,
+  is deferred: the P7d/P8b determinism tests pin the exact RNG sequences +
+  re-baselining them is the real cost). The init factory, schema object-default,
+  shared/biology test fixtures, + the v3→v4 migration all seed the 4 new slots
+  to zero so round-trip equality + migration idempotency hold. +3 migration
+  tests. shared + sim typecheck ✓; shared + sim suite 1368/1368 ✓.
 - 2026-12-02 — **W85** (complete) Tier 2 constant promotion — finished the 3
   staged local-sim constants: promoted `PROVISIONAL_PRESTIGE_MULTIPLIER_PER_GENERATION`
   (Q7.6, prestige.ts) → `PRESTIGE_MULTIPLIER_PER_GENERATION`,

@@ -460,6 +460,21 @@ export function initializeState(config: GameConfig): GameState {
       // WeatherSystem's persisted RNG sub-stream. Initialized at game start by
       // forking from the root RNG; advanced each tick by WeatherSystem.
       weather: weatherRng.getState(),
+      // W88(a) foundation (DR-14 qualification 1 / DR-6): persisted RNG
+      // sub-stream slots for the Progression / Environment / Business /
+      // Automation systems. UNUSED in W88(a) — no system reads or writes them
+      // yet. Initialized to the zero state `[0,0,0,0]` (signals "uninitialized
+      // — fork from root to seed it", mirroring WeatherSystem's zero-check at
+      // weather-system.ts:90). W88(b) will wire a forking system to populate
+      // + persist its slot; until then these stay zero. Populated explicitly
+      // here so the deep-equal round-trip (serialize -> deserialize -> toEqual)
+      // holds — otherwise Zod's `.default(...)` pipeline would re-add them on
+      // deserialize and the post-deserialize state would not match the
+      // pre-serialize state (same pattern as the other explicit fields above).
+      progression: [0, 0, 0, 0],
+      environment: [0, 0, 0, 0],
+      business: [0, 0, 0, 0],
+      automation: [0, 0, 0, 0],
     },
     scheduler: {
       events: [],
