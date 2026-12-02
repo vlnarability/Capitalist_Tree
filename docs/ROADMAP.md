@@ -394,8 +394,8 @@ work. Ordered by dependency/risk.
       see findings below), Q10.1
       (`apply-water`/`apply-fertilizer` inventory consumption — currently a
       no-op on inventory), Q10.2 (CPI-weighted inflation index), Q11.1 (wire
-      in-step events through `SystemContext` — event-triggered policies always
-      fire `condition-not-met` today), Q11.3 (`landUse` accumulator for
+      in-step events through `SystemContext` — **DONE 2026-11-18** (commit
+      3b11542), **verified 2026-12-02**, see findings below), Q11.3 (`landUse` accumulator for
       `landDisturbance` — **DONE in P7c, verified 2026-12-02**, see findings
       below), Q11.5 (derive `resourceConsumption` at `purchase-equipment` —
       **DONE in P7c, verified 2026-12-02**, see findings below), Q12.3
@@ -645,6 +645,50 @@ work. Ordered by dependency/risk.
       `markets.ts:103` comment + `docs/economy.md` R-5 both flag the
       CPI-weighting as the deliberate P5+ extension point, so the path is clear
       when a balance pass is scheduled.
+      **Findings (Q11.1, DONE — verified 2026-12-02):** already implemented in
+      commit `3b11542` (2026-11-18). `SystemContext` carries `events: readonly
+      SimulationEvent[]` (the live per-step accumulator threaded by `runOneStep`
+      in `simulation.ts`); `AutomationSystem` (slot #9) reads
+      `ctx.events.map((e) => e.type)` + passes the list to `evaluatePolicy`,
+      which matches `policy.condition.eventType` via `tickEvents.includes(...)`.
+      Event policies matching an event type emitted by slots #1–#8 fire
+      correctly (2 passing tests in `automation.test.ts`). Determinism green
+      (`determinism-acceptance.test.ts` 4/4 — routing events to the evaluator
+      doesn't change WHAT events are generated). The ROADMAP / DECISIONS /
+      `offline-automation.md` §6.1 entries were STALE (described the pre-wiring
+      state) — updated to "DONE" + the residual gap. **Residual gap (separate
+      follow-up):** AutomationSystem is slot #9, so events emitted by slots
+      #10–#12 (EnvironmentSystem / ProgressionSystem / EventSystem) are NOT
+      visible to event policies — `government-policy-changed`,
+      `monetary-policy-changed`, `research-unlocked`, `achievement-unlocked`,
+      `event-triggered`, etc. can't be matched. Closing it requires reordering
+      AutomationSystem to slot #13 (violates the registry's
+      order-is-determinism contract) or a second automation pass (double-fire
+      risk on cooldown) — a determinism-affecting change, deferred.
+      **Findings (Q9.3, DONE 2026-12-02):** per-input `consumptionRatio` added
+      to `resourceCostSchema` (optional `z.number().positive()`, absent = 1.0 =
+      full consumption — backward-compatible with pre-Q9.3 saves, which have no
+      field). Applied via a new `effectiveConsumptionAmount(cost)` helper in
+      `automation/execute.ts`, used by BOTH `hasResources` (pre-check) +
+      `deductResources` (debit) so they agree (a mismatch would let a fire pass
+      the pre-check then over-/under-debit). Models efficiency/loss (e.g. 0.8 =
+      80% consumed, 20% lost to evaporation/runoff/drift). The pre-existing
+      `baseEnvironmentalImpact.waterConsumption` field is a SEPARATE metric
+      (routed to `freshwater.availability`, an environmental-state debit — NOT
+      the player inventory), so `consumptionRatio` is a new field, not a
+      duplicate. NO content sets a non-default ratio today (zero balance change
+      — backward-compatible); NO DR-1 / long-horizon / determinism impact (the
+      bots bypass `executeAutomation` entirely, invoking apply-water/
+      apply-fertilizer as player actions that don't touch inventory). +2
+      automation tests (ratio scales the debit 10→8 at 0.5; ratio scales the
+      insufficient-resources pre-check). Residual: setting non-default ratios
+      on tier-2/tier-3 equipment (to align inventory debit with the
+      environmental `waterConsumption` field) is a balance-affecting
+      consistency fix — deferred; + wiring the declared-but-unwired research
+      `effects.multiplier` (advanced-irrigation "-10% water waste" etc.) to
+      reduce the ratio at runtime is a natural follow-up (requires clarifying
+      the multiplier semantics — "+0.1 efficiency" vs "-10% waste" — a design
+      decision).
 - [ ] **W92** Tier 2 cosmetic line — environment/background skins (Q4.1:
       time-of-day moods + biome backdrops), then tree skins. Reuses the W67
       catalog infra. Deferred Phase 4 cosmetics stay gated on commercial release
@@ -665,6 +709,22 @@ B/C/D/E is depth/polish/implementation, not gating.
 
 ## Changelog
 
+- 2026-12-02 — **W91 / Q9.3 + Q11.1** per-input consumptionRatios + event-
+  policy wiring verification. Q9.3: added optional `consumptionRatio` to
+  `resourceCostSchema` (absent = 1.0, backward-compatible) + an
+  `effectiveConsumptionAmount` helper applied in both `hasResources` +
+  `deductResources` (`automation/execute.ts`) so the pre-check + debit agree;
+  models efficiency/loss (0.8 = 80% consumed). Zero balance change (no content
+  sets a non-default ratio) + zero DR-1 impact (bots bypass executeAutomation);
+  +2 automation tests. Q11.1: verified ALREADY DONE (commit `3b11542`,
+  2026-11-18) — `SystemContext.events` threads the live per-step accumulator to
+  `AutomationSystem` (slot #9) → `evaluatePolicy` matches `eventType` via
+  `tickEvents.includes`; 2 passing tests, determinism green. Updated 3 stale
+  docs (ROADMAP / DECISIONS / offline-automation §6.1) that still described the
+  pre-wiring "always condition-not-met" state. Residual gap (slots #10–#12
+  events invisible to slot #9) documented as a separate determinism-affecting
+  follow-up. shared + sim typecheck ✓; automation+progression+migration 126/126
+  ✓.
 - 2026-12-02 — **W91 / Q7.2** research-unlock gating on equipment/business
   (resolves the named `R-P9-3` carry-forward): added an optional
   `requiredResearch: z.string().min(1).optional()` field to

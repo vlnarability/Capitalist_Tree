@@ -1173,8 +1173,8 @@ Q9.4 (add fractional accumulators for sub-minor-unit accrual); Q9.7 (add
 severance on employee lay-off); Q10.1 (wire `apply-water`/`apply-fertilizer`
 to consume from `inventory.items` — currently a no-op on inventory); Q10.2
 (switch the inflation index to CPI-weighted, not uniform); Q11.1 (wire in-step
-events through `SystemContext` — event-triggered policies always fire
-`condition-not-met`); Q11.3 (add a `landUse` accumulator for `landDisturbance`);
+events through `SystemContext` — **DONE 2026-11-18** (commit 3b11542),
+**verified 2026-12-02**; see ROADMAP findings); Q11.3 (add a `landUse` accumulator for `landDisturbance`);
 Q11.5 (derive `resourceConsumption` at `purchase-equipment` so automations
 pre-check inventory); Q12.3 (verify W55 closed the dynamic screen-reader
 description; build if not); Q13.2 (add auto-dismiss for non-actionable

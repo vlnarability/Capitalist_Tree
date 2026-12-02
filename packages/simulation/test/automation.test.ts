@@ -339,6 +339,57 @@ describe('executeAutomation', () => {
     expect(water?.quantity).toBe(7);
   });
 
+  it('Q9.3: consumptionRatio scales the inventory debit (efficiency/loss modeling)', () => {
+    let state = freshState();
+    state = setInventory(state, [{ resourceId: 'resource:water', quantity: 10 }]);
+    state = addAutomation(
+      state,
+      makeAutomation({
+        id: 'ratio-test',
+        // amount 4, consumptionRatio 0.5 → effective debit 2 (50% lost to
+        // evaporation/runoff). 10 - 2 = 8 remaining.
+        resourceConsumption: [{ resourceId: 'resource:water', amount: 4, consumptionRatio: 0.5 }],
+        policy: soilThresholdPolicy(50, 5),
+      }),
+    );
+    const result = executeAutomation(state, state.automation[0]!, {
+      now: STEP,
+      stepSeconds: STEP,
+      rng: Rng.fromSeed(1),
+    });
+    const water = result.state.inventory.items.find((i) => i.resourceId === 'resource:water');
+    expect(water?.quantity).toBe(8);
+  });
+
+  it('Q9.3: consumptionRatio scales the insufficient-resources pre-check', () => {
+    let state = freshState();
+    // inventory 1, amount 4, ratio 0.5 → effective debit 2 → 1 < 2 → insufficient.
+    state = setInventory(state, [{ resourceId: 'resource:water', quantity: 1 }]);
+    state = addAutomation(
+      state,
+      makeAutomation({
+        id: 'ratio-insufficient',
+        resourceConsumption: [{ resourceId: 'resource:water', amount: 4, consumptionRatio: 0.5 }],
+        policy: soilThresholdPolicy(50, 5),
+      }),
+    );
+    state = setSoilWater(state, 20);
+    const result = executeAutomation(state, state.automation[0]!, {
+      now: STEP,
+      stepSeconds: STEP,
+      rng: Rng.fromSeed(1),
+    });
+    const skipped = result.events.find((e) => e.type === 'automation-skipped');
+    expect(skipped).toBeDefined();
+    expect(
+      skipped!.type === 'automation-skipped' && skipped!.payload.reason,
+    ).toBe('insufficient-resources');
+    // lastRunAt NOT advanced; inventory unchanged (the pre-check blocked the fire).
+    expect(result.state.automation[0]!.lastRunAt).toBe(0);
+    const water = result.state.inventory.items.find((i) => i.resourceId === 'resource:water');
+    expect(water?.quantity).toBe(1);
+  });
+
   it('accumulates environmentalImpact onto environment accumulators', () => {
     let state = freshState();
     const emissionsBefore = state.world.environment.atmosphere.emissions;

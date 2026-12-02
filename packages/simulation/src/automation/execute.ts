@@ -61,6 +61,7 @@
 import type {
   AutomationState,
   GameState,
+  ResourceCost,
   SimulationEvent,
 } from '@capitalist-tree/shared';
 import {
@@ -118,6 +119,18 @@ function buildAction(automation: AutomationState): { type: string; payload?: unk
 }
 
 /**
+ * The effective amount to debit for a resource cost — `amount` scaled by the
+ * optional `consumptionRatio` (Q9.3). Absent ratio = 1.0 (full consumption,
+ * backward-compatible with pre-Q9.3 saves that have no field). Used by both
+ * `hasResources` (pre-check) + `deductResources` (debit) so they agree on the
+ * same effective amount (a mismatch would let a fire pass the pre-check then
+ * over-/under-debit).
+ */
+function effectiveConsumptionAmount(cost: ResourceCost): number {
+  return cost.amount * (cost.consumptionRatio ?? 1);
+}
+
+/**
  * Check the player's inventory has every declared resource input. Returns
  * true if all inputs are satisfiable, false otherwise (caller emits
  * `insufficient-resources`).
@@ -127,7 +140,7 @@ function hasResources(state: GameState, automation: AutomationState): boolean {
   for (const cost of automation.resourceConsumption) {
     const item = state.inventory.items.find((i) => i.resourceId === cost.resourceId);
     const available = item?.quantity ?? 0;
-    if (available < cost.amount) return false;
+    if (available < effectiveConsumptionAmount(cost)) return false;
   }
   return true;
 }
@@ -147,7 +160,7 @@ function deductResources(
   const items = state.inventory.items.map((item) => {
     const cost = automation.resourceConsumption.find((c) => c.resourceId === item.resourceId);
     if (!cost) return item;
-    return { ...item, quantity: Math.max(0, item.quantity - cost.amount) };
+    return { ...item, quantity: Math.max(0, item.quantity - effectiveConsumptionAmount(cost)) };
   });
   return { items };
 }

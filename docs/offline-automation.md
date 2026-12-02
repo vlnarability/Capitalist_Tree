@@ -505,14 +505,19 @@ flagged in the source (`packages/simulation/src/systems/automation.ts`,
 `automation/execute.ts`, `automation/actions.ts`) and listed here as the
 carry-forward backlog:
 
-### 6.1 Event-triggered policies need `SystemContext` extension
+### 6.1 Event-triggered policies — DONE (commit 3b11542, 2026-11-18)
 
-`AutomationSystem` cannot observe what other systems emitted this tick —
-`SystemContext` has no `events` field, so the system passes an empty
-`tickEvents` array and `event` policies always evaluate to
-`condition-not-met`. Wiring this requires extending `SystemContext` (or having
-the engine thread in-step events through to systems), which touches the engine
-+ system interface — out of P6b2 scope.
+`SystemContext` now carries `events: readonly SimulationEvent[]` (the live
+per-step accumulator threaded by `runOneStep` in `simulation.ts`). The
+`AutomationSystem` (registry slot #9) reads `ctx.events.map((e) => e.type)` +
+passes the type list to `evaluatePolicy`, which matches
+`policy.condition.eventType` via `tickEvents.includes(...)`. Event policies
+that match an event type emitted by slots #1–#8 fire correctly (2 passing
+tests in `automation.test.ts`). **Residual gap:** events emitted by slots
+#10–#12 (EnvironmentSystem / ProgressionSystem / EventSystem) are NOT visible
+to slot #9 — closing that requires reordering AutomationSystem to #13 or
+adding a second automation pass (a separate, determinism-affecting follow-up,
+documented in the wiring commit + the AutomationSystem doc comment).
 
 ### 6.2 RNG sub-stream persistence
 

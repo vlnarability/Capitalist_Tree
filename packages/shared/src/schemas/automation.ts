@@ -3,6 +3,13 @@ import { z } from 'zod';
 export const resourceCostSchema = z.object({
   resourceId: z.string().min(1),
   amount: z.number().nonnegative(),
+  /** Per-input consumption ratio (Q9.3 — GDD §9 efficiency/loss modeling).
+   *  Multiplied with `amount` at the debit site to model efficiency/loss (e.g.
+   *  0.8 = 80% of the nominal amount is consumed, 20% lost to evaporation/
+   *  runoff/drift). Absent = 1.0 (full consumption — backward-compatible with
+   *  pre-Q9.3 saves, which have no field). Applied in `deductResources` +
+   *  `hasResources` (`automation/execute.ts`) via `effectiveConsumptionAmount`. */
+  consumptionRatio: z.number().positive().optional(),
 });
 export type ResourceCost = z.infer<typeof resourceCostSchema>;
 
