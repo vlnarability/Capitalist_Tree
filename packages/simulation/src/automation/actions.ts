@@ -326,8 +326,9 @@ function derivePurchaseRequestId(
  *      unchanged with no events.
  *   3. Derive an `AutomationState` from the definition
  *      (energyConsumption, maintenanceCost, environmentalImpact from the
- *      EquipmentDefinition; resourceConsumption left empty — derived in a
- *      future phase from supportedActions; schedule = interval 1 sim day;
+ *      EquipmentDefinition; resourceConsumption derived from `supportedActions`
+ *      via `deriveResourceConsumption` — P7c / R-P6-6, see §"Resource
+ *      consumption derivation" below; schedule = interval 1 sim day;
  *      enabled=true; lastRunAt=0; cooldownSeconds=0).
  *   4. Append the automation to `state.automation`.
  *   5. Emit `equipment-purchased` carrying cost + new automation id.

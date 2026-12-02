@@ -387,18 +387,20 @@ work. Ordered by dependency/risk.
       Q7.2 (research-unlock gating on equipment/business capabilities), Q8.6
       (`insufficient-energy` automation reason — **DONE 2026-12-02**, see findings
       below), Q8.7 (slow-release fertilizer), Q8.8 (verify soil pH/compaction/
-      microbial modeled vs stubbed), Q9.3 (per-input `consumptionRatios`), Q9.4
-      (fractional accumulators for sub-minor-unit accrual), Q9.7 (severance on
-      lay-off), Q10.1 (`apply-water`/`apply-fertilizer` inventory consumption —
-      currently a no-op on inventory), Q10.2 (CPI-weighted inflation index),
-      Q11.1 (wire in-step events through `SystemContext` — event-triggered
-      policies always fire `condition-not-met` today), Q11.3 (`landUse`
-      accumulator for `landDisturbance`), Q11.5 (derive `resourceConsumption` at
-      `purchase-equipment`), Q12.3 (verify/build dynamic screen-reader
-      description), Q13.2 (auto-dismiss non-actionable notifications —
-      **DEFERRED 2026-12-02**, see findings below), Q15.1 (Page Visibility
-      sim-pause — preferred race mitigation; BLOCK stays for launch), Q5.2
-      (smokestacks/sun/haze scene feedback).
+      microbial modeled vs stubbed — **VERIFIED 2026-12-02**, see findings below),
+      Q9.3 (per-input `consumptionRatios`), Q9.4 (fractional accumulators for
+      sub-minor-unit accrual), Q9.7 (severance on lay-off), Q10.1
+      (`apply-water`/`apply-fertilizer` inventory consumption — currently a
+      no-op on inventory), Q10.2 (CPI-weighted inflation index), Q11.1 (wire
+      in-step events through `SystemContext` — event-triggered policies always
+      fire `condition-not-met` today), Q11.3 (`landUse` accumulator for
+      `landDisturbance` — **DONE in P7c, verified 2026-12-02**, see findings
+      below), Q11.5 (derive `resourceConsumption` at `purchase-equipment` —
+      **DONE in P7c, verified 2026-12-02**, see findings below), Q12.3
+      (verify/build dynamic screen-reader description), Q13.2 (auto-dismiss
+      non-actionable notifications — **DEFERRED 2026-12-02**, see findings
+      below), Q15.1 (Page Visibility sim-pause — preferred race mitigation;
+      BLOCK stays for launch), Q5.2 (smokestacks/sun/haze scene feedback).
       **Findings (Q10.1, investigated 2026-12-01):** the `apply-water`
       (`actions/handlers.ts:437`) + `apply-fertilizer` (`:486`) handlers are
       deliberately free — their comments say "P3's EconomySystem will handle the
@@ -459,6 +461,83 @@ work. Ordered by dependency/risk.
       property — they're orthogonal). Deferred until the design call (TTL vs.
       re-evaluation, + which severities auto-dismiss) is made; not a safe
       unilateral add-on.
+      **Findings (Q8.8, VERIFIED 2026-12-02):** per-field verdict on the three
+      P7a/v9 soil-extension fields (`world.environment.soil.{ph, compaction,
+      microbialActivity}`):
+      - `microbialActivity` — **genuinely modeled**: mutated each tick by
+        `stepSoil` (`environment/soil.ts:96`) toward `microbialTarget(
+        organicMatter)`, and `organicMatter` is itself replenished each tick by
+        the ResourceSystem (`resource-system.ts:153`) + is player-influenced.
+        Change-over-time test at `environment.test.ts:499`. The only one of the
+        three with a complete write path.
+      - `compaction` — **half-modeled**: DECAYS toward 0 each tick via `stepSoil`
+        (`PROVISIONAL_ENV_COMPACTION_DECAY_RATE`), but nothing ever INCREASES
+        it. Equipment/business `soilDegradation` routes to `soil.health` via
+        `applyEnvironmentalImpact`, NOT to compaction (the inline
+        `soilDegradation` comments saying "compaction from equipment traffic"
+        were misleading — fixed). So for a fresh game starting at 0, compaction
+        is inert (`0 − 0*rate = 0`, stays 0 forever). Decay test at
+        `environment.test.ts:476`.
+      - `ph` — **stubbed**: read as a static input by `computeSoilHealth`
+        (`phFraction`) + water/nutrient uptake (degraded pH reduces uptake), but
+        0 post-init write sites anywhere in the repo; stays at 6.5 for the life
+        of every save. The SOIL_RESTORATION research node's "balances pH" text
+        is description-only (no pH-bonus field exists in the research-bonuses
+        schema). No test asserts ph changes.
+      The stale schema doc-comment (called all three "extension-point stubs …
+      P6+ will populate them") is fixed — P12-D (GAP-20) actually wired all
+      three into the READ path (`computeSoilHealth` + uptake factors); only the
+      WRITE path was left incomplete for `ph` + (effectively) `compaction`.
+      Wiring `compaction`-increase (from equipment traffic) or `ph` dynamics
+      (acid rain from carbonEmissions, liming) is a balance-affecting modeling
+      addition (shifts soil-health trajectories → determinism-test
+      re-baselining, same risk class as W88(b)) + is deferred. Fixed the
+      misleading `soilDegradation` comment at `content/src/equipment/harvesting.ts:59`.
+      **Findings (Q11.3, DONE in P7c — verified 2026-12-02):** the literal Q11.3
+      wiring — "`landDisturbance` accumulates into `landUse.degraded`" — was
+      shipped in P7c (resolves R-P6-4). `applyEnvironmentalImpact`
+      (`environment/impact.ts:104`) increments `landUse.degraded` (clamped [0,1],
+      pro-rated by dtSeconds), called from BOTH the automation path
+      (`automation/execute.ts:345`, every equipment fire) + the business-
+      operation path (`business/production.ts:556`, every operateBusiness
+      cycle). Dedicated test suite at `environment-impact.test.ts`. Residual
+      gaps (NOT Q11.3 as worded, but adjacent): (1) `landUse.developed` is never
+      incremented — `purchase-business` / `purchase-equipment` don't touch it at
+      establishment (it's permanently 0, read only by the wetlandCoverage
+      indicator target); (2) `landUse.protected` is never incremented — no
+      restoration/conservation action exists; (3) player direct actions
+      `cut-down-tree` (`landDisturbance: 1.0`) + `harvest-leaves` (`0.003 ×
+      leaves`) emit `landDisturbance` but route it through
+      `applyPlayerEnvironmentalImpact` (the regional bridge → `forestCoverage`),
+      NOT to `world.environment.landUse.degraded`. Wiring those (mirror the
+      `applyEnvironmentalImpact` `landUse.degraded` increment, or call it
+      alongside the player-impact bridge) is small + has a clear pattern, but is
+      balance-affecting — `cut-down-tree` → degraded ≈1.0 → would trip the Last
+      Tree achievement (`landUse.degraded > 0.8`), so it needs the determinism
+      + achievement tests checked. Deferred. The unused constant
+      `PROVISIONAL_ENV_LAND_DEGRADATION_RATE` (`constants/environment.ts:169`)
+      is dead (no caller — the EnvironmentSystem doesn't re-apply, would
+      double-count); left in place as a documented no-op.
+      **Findings (Q11.5, DONE in P7c — verified 2026-12-02):** the literal Q11.5
+      behavior — "derive `resourceConsumption` at `purchase-equipment`" — was
+      shipped in P7c (commit `0cb4ec8`, resolves R-P6-6). The `purchase-equipment`
+      handler (`automation/actions.ts:399`) calls `deriveResourceConsumption(
+      definition)` to populate the `AutomationState.resourceConsumption` array
+      from the equipment's `supportedActions` (irrigation → `resource:water` ×
+      `PROVISIONAL_AUTOMATION_WATER_PER_FIRE` = 5; fertilization →
+      `resource:fertilizer` × `PROVISIONAL_AUTOMATION_FERTILIZER_PER_FIRE` = 1;
+      harvesting/monitoring/energy → `[]`). The debit path is live + tested:
+      `executeAutomation` pre-checks `hasResources` (`execute.ts:270`, →
+      `automation-skipped` reason `insufficient-resources`) + debits via
+      `deductResources` (`execute.ts:320`). Derivation tests at
+      `automation-energy-e2e.test.ts:142-176`; debit test at
+      `automation.test.ts:321-339`. Fixed the stale module-doc comment at
+      `actions.ts:327-331` (said "resourceConsumption left empty — derived in a
+      future phase"; the code at line 399 already derives it). Residual gap
+      (separate item, NOT Q11.5): the nominal per-fire amounts are local
+      `@provisional` constants, not derived from the policy's `actionParams`
+      (litres/units) — flagged R-P7-6 in `docs/environment.md`; a future
+      refinement.
 - [ ] **W92** Tier 2 cosmetic line — environment/background skins (Q4.1:
       time-of-day moods + biome backdrops), then tree skins. Reuses the W67
       catalog infra. Deferred Phase 4 cosmetics stay gated on commercial release
@@ -479,6 +558,35 @@ B/C/D/E is depth/polish/implementation, not gating.
 
 ## Changelog
 
+- 2026-12-02 — **W91 verification round** — investigated Q8.8 / Q11.3 / Q11.5:
+  - **Q11.5** (derive `resourceConsumption` at `purchase-equipment`) — already
+    DONE in P7c (commit `0cb4ec8`, R-P6-6): `purchase-equipment` calls
+    `deriveResourceConsumption(definition)` at `actions.ts:399`; debit path is
+    live + tested. Marked done in the roadmap; fixed the stale module-doc
+    comment at `actions.ts:327-331` (said "left empty — derived in a future
+    phase"). Residual gap (R-P7-6, separate): nominal per-fire amounts are local
+    `@provisional` constants, not derived from `actionParams`.
+  - **Q11.3** (`landUse` accumulator for `landDisturbance`) — already DONE in
+    P7c (R-P6-4): `applyEnvironmentalImpact` routes `landDisturbance` →
+    `landUse.degraded` from both the automation + business-operation paths, with
+    a dedicated test suite. Marked done. Residual gaps (deferred, balance-
+    affecting): `developed`/`protected` never incremented; player actions
+    `cut-down-tree`/`harvest-leaves` route to regional `forestCoverage` not
+    global `landUse.degraded` (wiring cut-down-tree → degraded ≈1.0 would trip
+    the Last Tree achievement → needs determinism + achievement tests checked).
+  - **Q8.8** (verify soil pH/compaction/microbial) — VERIFIED, per-field verdict:
+    `microbialActivity` genuinely modeled (mutates each tick toward
+    organicMatter-driven target); `compaction` half-modeled (decays but never
+    increased → inert in fresh games); `ph` stubbed (read as static input, never
+    mutated post-init). Fixed the stale schema doc-comment (called all three
+    "stubs" — P12-D actually wired them into the read path) + the per-field
+    comments + the misleading `soilDegradation` "compaction from equipment
+    traffic" comment at `harvesting.ts:59` (it debits `soil.health`, not
+    compaction). Wiring `compaction`-increase or `ph` dynamics is balance-
+    affecting (determinism-test re-baselining) + deferred.
+  Comment-only changes (no code behavior change). shared + sim typecheck ✓;
+  shared + sim targeted tests (environment, automation, automation-energy-e2e)
+  ✓.
 - 2026-12-02 — **W91 / Q8.6** `insufficient-energy` automation skip reason:
   added the `insufficient-energy` variant to the `automation-skipped` reason
   enum (`shared/src/schemas/events-automation.ts:82`) + swapped the single

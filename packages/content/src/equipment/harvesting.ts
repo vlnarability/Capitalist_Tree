@@ -56,7 +56,7 @@ export const HARVESTER_T2: EquipmentDefinition = {
   baseEnvironmentalImpact: {
     carbonEmissions: 0.15, // fossil-fuel-equivalent (PROVISIONAL)
     waterConsumption: 0,
-    soilDegradation: 0.02, // compaction from equipment traffic (PROVISIONAL)
+    soilDegradation: 0.02, // soil-health debit from equipment traffic (routed to soil.health via applyEnvironmentalImpact, NOT to compaction — see Q8.8)
     pollution: 0.05,
     landDisturbance: 0.02,
     biodiversityImpact: 0,

@@ -21,12 +21,23 @@ export type SpeciesPopulation = z.infer<typeof speciesPopulationSchema>;
  *     model. Inputs (rainfall, irrigation), outputs (evaporation, drainage,
  *     tree uptake, runoff). Lives on `environment.soil` (not on `freshwater`)
  *     because it's the per-plot soil moisture the ResourceSystem owns.
- *   - `ph`, `compaction`, `microbialActivity: number` — extension-point
- *     stubs for the soil health derivation (TDD §8.3 "Potential variables").
- *     P2 leaves them at neutral defaults (pH 6.5, compaction 0, microbial
- *     activity 1.0). P6+ will populate them when the soil model is extended.
- *     Schema exists so future content / systems can read them without
- *     another migration.
+ *   - `ph`, `compaction`, `microbialActivity: number` — soil-health inputs
+ *     (TDD §8.3 "Potential variables"). Q8.8 verification (2026-12-02):
+ *     `microbialActivity` is genuinely modeled (mutated each tick by
+ *     `stepSoil` toward `microbialTarget(organicMatter)`, which itself is
+ *     replenished by the ResourceSystem — a live, player-influenced driver);
+ *     `compaction` is half-modeled (decays toward 0 each tick via `stepSoil`,
+ *     but nothing ever INCREASES it, so it is inert in a fresh game starting at
+ *     0 — equipment/business `soilDegradation` routes to `soil.health`, not to
+ *     compaction); `ph` is a pure stub (read as a static input by
+ *     `computeSoilHealth` + water/nutrient uptake, but never mutated post-init
+ *     — stays at 6.5 for the life of every save). P12-D (GAP-20) wired all
+ *     three into the READ path; the WRITE path is complete only for
+ *     `microbialActivity`. The per-field comments below carry the per-field
+ *     verdict. Wiring `compaction`-increase (from equipment traffic) or `ph`
+ *     dynamics (acid rain / liming) is a balance-affecting modeling addition
+ *     (shifts soil-health trajectories → determinism-test re-baselining) +
+ *     is deferred.
  *
  * P7a additions (TDD §13 Environment System, §9.2 Climate Model; GDD §10,
  * §28, §59–67, §170; resolves R-P6-3 / R-P6-4 from
@@ -99,21 +110,40 @@ export const environmentStateSchema = z.object({
      */
     soilWater: z.number().nonnegative().default(0),
     /**
-     * Soil pH (0-14 scale, neutral = 7). Extension-point stub for the soil
-     * health derivation (TDD §8.3). P2 leaves at 6.5 (slightly acidic, ideal
-     * for most trees). P6+ will model pH dynamics (acid rain, liming, etc.).
+     * Soil pH (0-14 scale, neutral = 7). Q8.8 verdict (2026-12-02): READ as a
+     * static input by `computeSoilHealth` (phFraction) + water/nutrient uptake
+     * — degraded pH reduces uptake — but NEVER mutated post-init (0 write sites
+     * anywhere in the repo); stays at 6.5 for the life of every save. The
+     * SOIL_RESTORATION research node's "balances pH" text is description-only
+     * (no pH-bonus field exists). Wiring pH dynamics (acid rain from
+     * carbonEmissions, liming) is a balance-affecting modeling addition +
+     * deferred. Default 6.5 (slightly acidic, ideal for most trees).
      */
     ph: z.number().min(0).max(14).default(6.5),
     /**
-     * Soil compaction in [0, 1] (0 = loose, 1 = fully compacted).
-     * Extension-point stub — P2 leaves at 0. P6+ will model compaction
-     * dynamics (heavy equipment traffic, root penetration, etc.).
+     * Soil compaction in [0, 1] (0 = loose, 1 = fully compacted). Q8.8 verdict
+     * (2026-12-02): PARTIALLY modeled — DECAYS toward 0 each tick via `stepSoil`
+     * (`PROVISIONAL_ENV_COMPACTION_DECAY_RATE`), but nothing ever INCREASES it.
+     * Equipment/business `soilDegradation` routes to `soil.health`, NOT to
+     * compaction (the inline `soilDegradation` comments saying "compaction from
+     * equipment traffic" are misleading — see `environment/impact.ts`). So for a
+     * fresh game starting at 0, compaction is inert (`0 − 0*rate = 0`, stays 0
+     * forever); it only evolves if a save started compaction > 0. Read by
+     * `computeSoilHealth` (compactionFraction) + uptake. Wiring a
+     * compaction-increase source (equipment traffic) is a balance-affecting
+     * modeling addition + deferred.
      */
     compaction: z.number().min(0).max(1).default(0),
     /**
-     * Microbial activity in [0, 1+] (1.0 = baseline). Extension-point stub —
-     * P2 leaves at 1.0. P6+ will model microbial dynamics (compost tea,
-     * fungicides, etc.). Above 1.0 means more active than baseline.
+     * Microbial activity in [0, 1+] (1.0 = baseline). Q8.8 verdict
+     * (2026-12-02): GENUINELY modeled — mutated each tick by `stepSoil` toward
+     * `microbialTarget(organicMatter)` (`PROVISIONAL_ENV_MICROBIAL_RESPONSE_RATE`),
+     * and `organicMatter` is itself replenished each tick by the ResourceSystem
+     * (`resource-system.ts`) + is player-influenced. So `microbialActivity`
+     * evolves organically in response to a live driver (the only one of the
+     * three soil-extension fields with a complete write path). Read by
+     * `computeSoilHealth` (microbialFraction) + uptake. Change-over-time test
+     * at `environment.test.ts:499`. Above 1.0 means more active than baseline.
      */
     microbialActivity: z.number().min(0).default(1.0),
   }),
