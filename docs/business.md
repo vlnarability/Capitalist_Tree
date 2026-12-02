@@ -76,7 +76,7 @@ actions:
 | `take-loan`           | `takeLoanHandler`          | P8b     | Appends a `Liability`; credits principal via authority issuance. Idempotent on `requestId`. |
 | `repay-loan`          | `repayLoanHandler`         | P8c     | Pays `accruedInterest` FIRST, then reduces `principal` (P8c carry-forward #3 split). Sinks the total to the authority. |
 | `hire-employees`      | `hireEmployeesHandler`     | P8b     | Increments `employees` by `count`. No solvency pre-check (the BusinessSystem flips to bankrupt if wages push cash below threshold). |
-| `lay-off-employees`   | `layOffEmployeesHandler`   | P8b     | Decrements `employees` by `count`, clamped at 0. No severance (R-P8 — `@provisional`). |
+| `lay-off-employees`   | `layOffEmployeesHandler`   | P8b     | Decrements `employees` by `count`, clamped at 0. Q9.7: charges severance (`floor(wageRate × count × PROVISIONAL_BUSINESS_SEVERANCE_PAY_PERIODS)`) debited from `business.cash` → authority, clamped to the available balance (broke → pays what it can). |
 | `set-business-status` | `setBusinessStatusHandler` | P8b     | Flips between `operating` and `idle`. Rejects `bankrupt`/`liquidating` (system-internal). Idempotent. |
 
 ---
@@ -694,7 +694,7 @@ footprints; retail (general-store) is lightest.
 | `takeLoanHandler` | `take-loan` | Append a `Liability`; credit principal via authority issuance. Idempotent on `requestId`. Emit `loan-taken` + `transaction-recorded`. |
 | `repayLoanHandler` | `repay-loan` (P8c) | Interest/principal split (§9): pay `accruedInterest` FIRST, then reduce `principal`. Debit business → authority sink for the total. Remove the liability if both are zero. Emit `loan-repaid` with the split + `transaction-recorded`. |
 | `hireEmployeesHandler` | `hire-employees` | Increment `employees` by `count`. No solvency pre-check (the BusinessSystem flips to bankrupt if wages push cash below threshold — GDD §16.3 graceful failure). Emit `employees-hired`. |
-| `layOffEmployeesHandler` | `lay-off-employees` | Decrement `employees` by `count`, clamped at 0. No severance (`@provisional` — GDD §17 labor model). Emit `employees-laid-off`. |
+| `layOffEmployeesHandler` | `lay-off-employees` | Decrement `employees` by `count`, clamped at 0. Q9.7 (2026-12-02): charges severance — debits `floor(wageRate × actual × PROVISIONAL_BUSINESS_SEVERANCE_PAY_PERIODS)` from `business.cash` → authority (sink), clamped to the available balance (broke business pays what it can; lay-off still proceeds — graceful, no throw). Sync `business.cash` mirror via `syncBusinessCash`. Emit `employees-laid-off` with `severancePaid`. |
 | `setBusinessStatusHandler` | `set-business-status` | Flip between `operating` and `idle`. Rejects `bankrupt`/`liquidating` (`InvalidBusinessStatusError` — system-internal transitions). Idempotent (no event if already in the requested status). Emit a `system` event. |
 
 All handlers are pure: they return a new state + events without mutating

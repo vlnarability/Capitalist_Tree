@@ -389,7 +389,8 @@ work. Ordered by dependency/risk.
       below), Q8.7 (slow-release fertilizer), Q8.8 (verify soil pH/compaction/
       microbial modeled vs stubbed — **VERIFIED 2026-12-02**, see findings below),
       Q9.3 (per-input `consumptionRatios`), Q9.4 (fractional accumulators for
-      sub-minor-unit accrual), Q9.7 (severance on lay-off), Q10.1
+      sub-minor-unit accrual), Q9.7 (severance on lay-off — **DONE 2026-12-02**,
+      see findings below), Q10.1
       (`apply-water`/`apply-fertilizer` inventory consumption — currently a
       no-op on inventory), Q10.2 (CPI-weighted inflation index), Q11.1 (wire
       in-step events through `SystemContext` — event-triggered policies always
@@ -397,7 +398,8 @@ work. Ordered by dependency/risk.
       `landDisturbance` — **DONE in P7c, verified 2026-12-02**, see findings
       below), Q11.5 (derive `resourceConsumption` at `purchase-equipment` —
       **DONE in P7c, verified 2026-12-02**, see findings below), Q12.3
-      (verify/build dynamic screen-reader description), Q13.2 (auto-dismiss
+      (verify/build dynamic screen-reader description — **DEFERRED 2026-12-02**,
+      see findings below), Q13.2 (auto-dismiss
       non-actionable notifications — **DEFERRED 2026-12-02**, see findings
       below), Q15.1 (Page Visibility sim-pause — preferred race mitigation;
       BLOCK stays for launch), Q5.2 (smokestacks/sun/haze scene feedback).
@@ -538,6 +540,53 @@ work. Ordered by dependency/risk.
       `@provisional` constants, not derived from the policy's `actionParams`
       (litres/units) — flagged R-P7-6 in `docs/environment.md`; a future
       refinement.
+      **Findings (Q9.7, DONE 2026-12-02):** the `lay-off-employees` handler
+      (`business/actions.ts:799`) now charges severance — debits
+      `floor(wageRate × actual × PROVISIONAL_BUSINESS_SEVERANCE_PAY_PERIODS)`
+      (new constant = 7 pay periods = one week of wages per laid-off employee,
+      `constants/business.ts`) from `business.cash` → authority (sink, mirroring
+      the wage sink at `production.ts:424`), clamped to the business's available
+      balance. Graceful: a broke business pays what it can (possibly 0); the
+      lay-off always proceeds (no throw — mirrors the wage path's graceful
+      `insufficient-funds` handling). The `business.cash` mirror is synced via
+      `syncBusinessCash`. The `employees-laid-off` event payload gained an
+      optional `severancePaid: z.string().default('0')` field (backward-
+      compatible — no migration; the `automation-skipped` enum-widening
+      convention). Resolves the documented `@provisional No severance charge in
+      P8b (deferred to P8c — GDD §17 labor model)` carry-forward. At the default
+      `wageRate` '400' ($4, WATER_EXTRACTION_PLANT), severance = $28/employee.
+      NO determinism/long-horizon/DR-1 impact: none of the bots hire or lay off
+      employees (they dispatch only `harvest-leaves` / `apply-water` /
+      `apply-fertilizer`). +2 business tests (severance-paid-when-funded +
+      clamped-when-broke); the existing lay-off test gained `severancePaid: '0'`
+      assertions (broke business). shared + sim typecheck ✓; shared + sim suite
+      1370/1370 ✓. Updated `docs/business.md` + the action-schema comment.
+      Residual gap (separate): no tenure-based severance or unpaid-severance
+      liability (a new debt on the business) — the clamped-to-cash model is
+      provisional.
+      **Findings (Q12.3, investigated + DEFERRED 2026-12-02):** the canvas
+      `aria-label` + `aria-live="polite"` region ALREADY exist + are dynamic
+      (W56 / commit `1aa393e`) — built by a local `buildCanvasAriaLabel` helper
+      (`TreeView.tsx:105`) that produces e.g. "Capitalist tree. Healthy,
+      moderate canopy. Spring, clear skies. Click to harvest leaves." The live
+      region announces only the condition tier ("Tree condition: Healthy.").
+      Q12.3 would enrich the content (species display name, height, age,
+      time-of-day, growth stage) + add i18n (the current label is English-only).
+      It is well-scoped as additive UI work BUT bigger than a single-turn pick:
+      (a) the species DISPLAY NAME is not on `TreeRenderData` (only `speciesId`
+      — `findSpeciesById` lives in content + is used at `page.tsx:249` for
+      harvest, not passed to TreeView); (b) the LOCALE (`ui.locale`) is not read
+      in TreeView today; (c) the `t(key, locale)` i18n function has NO parameter
+      interpolation + is missing keys for season/weather/canopy/time-of-day/
+      growth-stage/sentence-template (zh-CN/es word order differs); (d) a
+      `describeTreeState(state, locale)` helper would replace the inline
+      `buildCanvasAriaLabel`, following the `lib/format/describe.ts` pattern
+      (English-only siblings); (e) the older `components/tree/TreeView.test.tsx`
+      has stale pre-W56 static-label assertions that would need reconciliation.
+      Deferred — not a safe single-turn add-on given the i18n design decisions
+      (fully-localized sentence templates vs. English glue matching `describe.ts`)
+      + the threading work. The existing W56 label is already a WCAG 2.1 AA pass
+      (W56), so this is enrichment, not a gap.
 - [ ] **W92** Tier 2 cosmetic line — environment/background skins (Q4.1:
       time-of-day moods + biome backdrops), then tree skins. Reuses the W67
       catalog infra. Deferred Phase 4 cosmetics stay gated on commercial release
@@ -558,6 +607,25 @@ B/C/D/E is depth/polish/implementation, not gating.
 
 ## Changelog
 
+- 2026-12-02 — **W91 / Q9.7** severance on lay-off: the `lay-off-employees`
+  handler (`business/actions.ts:799`) now charges severance — debits
+  `floor(wageRate × actual × PROVISIONAL_BUSINESS_SEVERANCE_PAY_PERIODS)` (new
+  constant = 7, `constants/business.ts` — one week of wages per laid-off
+  employee) from `business.cash` → authority (sink, mirroring the wage sink),
+  clamped to the available balance (graceful — a broke business pays what it
+  can, possibly 0; the lay-off always proceeds, no throw). The `business.cash`
+  mirror is synced via `syncBusinessCash`. The `employees-laid-off` event
+  payload gained an optional `severancePaid: z.string().default('0')` field
+  (backward-compatible, no migration). Resolves the documented `@provisional No
+  severance in P8b (deferred to P8c)` carry-forward. NO determinism/DR-1 impact
+  (no bot hires/lay-offs). +2 business tests (paid-when-funded +
+  clamped-when-broke); existing lay-off test gained `severancePaid: '0'`
+  assertions. shared + sim typecheck ✓; shared + sim suite 1370/1370 ✓. Also
+  investigated Q12.3 (dynamic screen-reader description) → DEFERRED: the
+  aria-label/live-region already exist + are dynamic (W56); Q12.3 is enrichment
+  (species name, height, age, time-of-day, i18n) but needs species-display-name
+  + locale threading to TreeView + i18n key/sentence-template decisions + stale-
+  test reconciliation — not a safe single-turn add-on.
 - 2026-12-02 — **W91 verification round** — investigated Q8.8 / Q11.3 / Q11.5:
   - **Q11.5** (derive `resourceConsumption` at `purchase-equipment`) — already
     DONE in P7c (commit `0cb4ec8`, R-P6-6): `purchase-equipment` calls

@@ -267,7 +267,13 @@ export type EmployeesHiredEvent = z.infer<typeof employeesHiredEventSchema>;
  *
  * Emitted by the `lay-off-employees` action handler (P8b). Carries the delta
  * (clamped at the pre-existing count — cannot go negative) and the new
- * employee count.
+ * employee count. Q9.7 (2026-12-02) adds `severancePaid`: the bigint minor-
+ * units string actually debited from `business.cash` → authority as severance
+ * (`floor(wageRate × count × PROVISIONAL_BUSINESS_SEVERANCE_PAY_PERIODS)`,
+ * clamped to the business's available balance — a broke business pays what it
+ * can, possibly '0'). The field is optional with `.default('0')` so pre-Q9.7
+ * events parse cleanly (the `automation-skipped` enum-widening convention —
+ * backward-compatible, no migration).
  */
 export const employeesLaidOffEventSchema = z.object({
   type: z.literal('employees-laid-off'),
@@ -280,6 +286,10 @@ export const employeesLaidOffEventSchema = z.object({
     count: z.number().int().positive(),
     /** Employee count after the layoff. */
     employeesAfter: z.number().int().nonnegative(),
+    /** Severance actually paid (bigint minor-units string), clamped to the
+     *  business's available balance. '0' when the business had no cash or when
+     *  `wageRate` is '0'. Q9.7 (2026-12-02). */
+    severancePaid: z.string().default('0'),
   }),
 });
 export type EmployeesLaidOffEvent = z.infer<typeof employeesLaidOffEventSchema>;

@@ -270,8 +270,11 @@ export type HireEmployeesAction = z.infer<typeof hireEmployeesActionSchema>;
  *
  * The handler (P8b) decrements `business.employees` by `count`, clamped at 0
  * (cannot go negative). Laying off reduces both production capacity and the
- * wage bill. The handler does NOT charge severance in P8a — that is a
- * provisional tuning decision deferred to P8c (GDD §17 — labor model).
+ * wage bill. Q9.7 (2026-12-02): the handler NOW charges severance — debits
+ * `floor(wageRate × actual × PROVISIONAL_BUSINESS_SEVERANCE_PAY_PERIODS)` from
+ * `business.cash` → authority (sink), clamped to the available balance (a
+ * broke business pays what it can; the lay-off still proceeds). The
+ * `employees-laid-off` event carries `severancePaid`.
  */
 export const layOffEmployeesActionSchema = z.object({
   type: z.literal('lay-off-employees'),

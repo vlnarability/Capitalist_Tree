@@ -74,6 +74,7 @@ import {
   type BusinessTypeDefinition,
   type SimulationEvent,
   PROVISIONAL_BUSINESS_BANKRUPTCY_THRESHOLD,
+  PROVISIONAL_BUSINESS_SEVERANCE_PAY_PERIODS,
   PROVISIONAL_BUSINESS_VALUATION_HAIRCUT,
   PROVISIONAL_BUSINESS_SUPPLY_CHAIN_INTEGRATION_BONUS,
   PROVISIONAL_ECONOMY_AUTHORITY_ACCOUNT_ID,
@@ -1049,7 +1050,8 @@ describe('actions — hire / lay-off employees', () => {
       payload: { businessTypeId: WATER_EXTRACTION_PLANT.id },
     }).state;
     const businessId = state.businesses[0]!.id;
-    // Lay off 1 of 2.
+    // Lay off 1 of 2. Business cash=0 after purchase → severance clamped to 0
+    // (Q9.7: graceful — the lay-off still proceeds, no throw).
     const result = engine.executeAction(state, {
       type: 'lay-off-employees',
       payload: { businessId, count: 1 },
@@ -1057,6 +1059,7 @@ describe('actions — hire / lay-off employees', () => {
     const ev = result.events.find((e) => e.type === 'employees-laid-off');
     expect(ev!.payload.count).toBe(1);
     expect(ev!.payload.employeesAfter).toBe(1);
+    expect(ev!.payload.severancePaid).toBe('0'); // broke → no severance
     // Lay off more than remain → clamped.
     const result2 = engine.executeAction(result.state, {
       type: 'lay-off-employees',
@@ -1065,6 +1068,84 @@ describe('actions — hire / lay-off employees', () => {
     const ev2 = result2.events.find((e) => e.type === 'employees-laid-off');
     expect(ev2!.payload.count).toBe(1); // only 1 remained
     expect(ev2!.payload.employeesAfter).toBe(0);
+    expect(ev2!.payload.severancePaid).toBe('0'); // still broke
+  });
+
+  it('lay-off-employees charges severance debited from business.cash (Q9.7)', () => {
+    let state = freshState();
+    state = engine.executeAction(state, {
+      type: 'purchase-business',
+      payload: { businessTypeId: WATER_EXTRACTION_PLANT.id },
+    }).state;
+    const businessId = state.businesses[0]!.id;
+    // Hire so there are employees to lay off (baseEmployees=2; hire 3 → 5).
+    state = engine.executeAction(state, {
+      type: 'hire-employees',
+      payload: { businessId, count: 3 },
+    }).state;
+    // Fund the business via a loan so it has cash to pay severance.
+    state = engine.executeAction(state, {
+      type: 'take-loan',
+      payload: { businessId, principal: '20000', interestRate: 0.05, dueAt: 100000 },
+    }).state;
+    const businessBefore = state.businesses.find((b) => b.id === businessId)!;
+    const cashBefore = BigInt(businessBefore.cash);
+    const wageRate = BigInt(businessBefore.wageRate);
+    const layOffCount = 2;
+    // Severance = floor(wageRate × actual × SEVERANCE_PAY_PERIODS). wageRate
+    // '400' × 2 × 7 = 5600 ($56); cashBefore 20000 ($200) covers it → full pay.
+    const expectedSeverance =
+      wageRate * BigInt(layOffCount) * BigInt(PROVISIONAL_BUSINESS_SEVERANCE_PAY_PERIODS);
+    expect(expectedSeverance).toBeLessThanOrEqual(cashBefore); // affordable
+    const result = engine.executeAction(state, {
+      type: 'lay-off-employees',
+      payload: { businessId, count: layOffCount },
+    });
+    const ev = result.events.find((e) => e.type === 'employees-laid-off')!;
+    expect(ev.payload.count).toBe(layOffCount);
+    expect(ev.payload.employeesAfter).toBe(3); // 5 − 2
+    // The full severance was debited (owed ≤ available).
+    expect(ev.payload.severancePaid).toBe(expectedSeverance.toString(10));
+    const businessAfter = result.state.businesses.find((b) => b.id === businessId)!;
+    expect(BigInt(businessAfter.cash)).toBe(cashBefore - expectedSeverance);
+  });
+
+  it('lay-off-employees clamps severance to the available balance (Q9.7)', () => {
+    let state = freshState();
+    state = engine.executeAction(state, {
+      type: 'purchase-business',
+      payload: { businessTypeId: WATER_EXTRACTION_PLANT.id },
+    }).state;
+    const businessId = state.businesses[0]!.id;
+    state = engine.executeAction(state, {
+      type: 'hire-employees',
+      payload: { businessId, count: 3 },
+    }).state;
+    // Fund with a SMALL loan so severance owed > cash → clamped. wageRate '400'
+    // × 2 × 7 = 5600 owed; fund with only 4000 → clamped to 4000.
+    state = engine.executeAction(state, {
+      type: 'take-loan',
+      payload: { businessId, principal: '4000', interestRate: 0.05, dueAt: 100000 },
+    }).state;
+    const businessBefore = state.businesses.find((b) => b.id === businessId)!;
+    const cashBefore = BigInt(businessBefore.cash);
+    const wageRate = BigInt(businessBefore.wageRate);
+    const layOffCount = 2;
+    const severanceOwed =
+      wageRate * BigInt(layOffCount) * BigInt(PROVISIONAL_BUSINESS_SEVERANCE_PAY_PERIODS);
+    expect(severanceOwed).toBeGreaterThan(cashBefore); // owed > available → clamps
+    const result = engine.executeAction(state, {
+      type: 'lay-off-employees',
+      payload: { businessId, count: layOffCount },
+    });
+    const ev = result.events.find((e) => e.type === 'employees-laid-off')!;
+    expect(ev.payload.count).toBe(layOffCount);
+    // Severance clamped to the available balance (the full cashBefore).
+    expect(ev.payload.severancePaid).toBe(cashBefore.toString(10));
+    const businessAfter = result.state.businesses.find((b) => b.id === businessId)!;
+    expect(BigInt(businessAfter.cash)).toBe(0n); // drained to 0
+    // The lay-off still proceeded (employees decremented) despite the shortfall.
+    expect(businessAfter.employees).toBe(3); // 5 − 2
   });
 });
 

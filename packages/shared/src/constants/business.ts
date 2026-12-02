@@ -103,6 +103,22 @@ export const PROVISIONAL_BUSINESS_WAGE_DEFAULT = '500';
 // costs). 1.0 = 1 unit of output per employee per operate step (PROVISIONAL).
 export const PROVISIONAL_BUSINESS_EMPLOYEE_PRODUCTIVITY = 1.0;
 
+// PROVISIONAL (GDD §17: labor model / severance) — Q9.7, 2026-12-02.
+//
+// Number of pay periods of wages paid as severance per laid-off employee.
+// `wageRate` is per pay period (= per sim day), so 7 = one week of wages per
+// employee laid off. The `lay-off-employees` handler debits
+// `floor(wageRate × actual × PROVISIONAL_BUSINESS_SEVERANCE_PAY_PERIODS)` from
+// `business.cash` → authority (sink — severance leaves circulation, mirroring
+// the wage sink at `production.ts:424`), clamped to the business's available
+// balance (a broke business pays what it can — possibly 0; the lay-off always
+// proceeds — graceful, no throw, mirrors the wage path's graceful
+// `insufficient-funds` handling). At the default `wageRate` '500' ($5),
+// severance = $35 per employee. PROVISIONAL — the multiplier is a tuning value;
+// a future phase may model tenure-based severance or an unpaid-severance
+// liability (a new debt on the business) instead of the clamped-to-cash model.
+export const PROVISIONAL_BUSINESS_SEVERANCE_PAY_PERIODS = 7;
+
 // ---------------------------------------------------------------------------
 // SUPPLY CHAIN (GDD §8.2 — vertical integration)
 // ---------------------------------------------------------------------------

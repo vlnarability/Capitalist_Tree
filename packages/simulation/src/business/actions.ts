@@ -22,7 +22,10 @@
  *   - `repay-loan`: debit the business, sink to the authority, reduce the
  *     liability principal. Emits `loan-repaid`.
  *   - `hire-employees` / `lay-off-employees`: adjust `employees`. Emit
- *     `employees-hired` / `employees-laid-off`.
+ *     `employees-hired` / `employees-laid-off`. Q9.7 (2026-12-02): lay-off
+ *     charges severance (`floor(wageRate × actual ×
+ *     PROVISIONAL_BUSINESS_SEVERANCE_PAY_PERIODS)`) debited from
+ *     `business.cash` → authority, clamped to the available balance.
  *   - `set-business-status`: flip between `operating` and `idle` (rejects
  *     `bankrupt` / `liquidating` — system-internal transitions). Idempotent.
  *
@@ -35,7 +38,8 @@
  * Money NEVER silently created or destroyed (TDD §10.4): purchases are sinks
  * (player → authority); loans are issuances (authority → business); repayments
  * are sinks (business → authority); revenue is an issuance (authority →
- * business); wages are sinks (business → authority); market input purchases
+ * business); wages are sinks (business → authority); severance is a sink
+ * (business → authority, clamped to available — Q9.7); market input purchases
  * are transfers (business → market account); sale proceeds are an issuance
  * (authority → business, then residue → player). The conservation invariant
  * holds by construction.
@@ -61,6 +65,7 @@ import type {
   RestructureOwnershipAction,
 } from '@capitalist-tree/shared';
 import {
+  PROVISIONAL_BUSINESS_SEVERANCE_PAY_PERIODS,
   PROVISIONAL_BUSINESS_VALUATION_HAIRCUT,
   PROVISIONAL_ECONOMY_AUTHORITY_ACCOUNT_ID,
   PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID,
@@ -95,6 +100,7 @@ const CATEGORY_BUSINESS_PURCHASE = 'business-purchase';
 const CATEGORY_BUSINESS_SALE = 'business-sale';
 const CATEGORY_BUSINESS_LOAN = 'business-loan';
 const CATEGORY_BUSINESS_LOAN_REPAYMENT = 'business-loan-repayment';
+const CATEGORY_BUSINESS_SEVERANCE = 'business-severance';
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -785,16 +791,27 @@ export const hireEmployeesHandler: ActionListener<HireEmployeesAction> = (
 };
 
 /**
- * `lay-off-employees` action handler (P8b — GDD §8.4).
+ * `lay-off-employees` action handler (P8b — GDD §8.4; Q9.7 severance — GDD §17
+ * labor model, 2026-12-02).
  *
  * Decrements `business.employees` by `count`, clamped at 0 (cannot go
  * negative). The actual count laid off may be less than requested if the
  * request would drive the count below 0.
  *
- * @provisional No severance charge in P8b (deferred to P8c — GDD §17 labor
- * model).
+ * Q9.7: charges severance — debits `floor(wageRate × actual ×
+ * PROVISIONAL_BUSINESS_SEVERANCE_PAY_PERIODS)` from `business.cash` →
+ * authority (sink — severance leaves circulation, mirroring the wage sink at
+ * `production.ts:424`), clamped to the business's available balance. Graceful:
+ * a broke business pays what it can (possibly 0); the lay-off always proceeds
+ * (no throw — mirrors the wage path's graceful `insufficient-funds` handling).
+ * The `business.cash` mirror is synced via `syncBusinessCash`. The
+ * `employees-laid-off` event carries `severancePaid` (the actual amount
+ * debited, as a bigint minor-units string).
  *
- * Pure: returns a new state, never mutates input.
+ * Pure: returns a new state, never mutates input. Deterministic given
+ * (state, action) — the severance transfer's `requestId` is derived from
+ * (saveId, simSecond, businessId) so a replayed lay-off does not double-apply
+ * (idempotency, TDD §10.3).
  */
 export const layOffEmployeesHandler: ActionListener<LayOffEmployeesAction> = (
   state,
@@ -807,17 +824,59 @@ export const layOffEmployeesHandler: ActionListener<LayOffEmployeesAction> = (
 
   const actual = Math.min(count, business.employees);
   const employeesAfter = business.employees - actual;
-  const next: GameState = {
+  let next: GameState = {
     ...state,
     businesses: state.businesses.map((b) =>
       b.id === businessId ? { ...b, employees: employeesAfter } : b,
     ),
   };
+
+  // Q9.7 (2026-12-02): severance — debit floor(wageRate × actual ×
+  // PROVISIONAL_BUSINESS_SEVERANCE_PAY_PERIODS) from business.cash → authority
+  // (sink), clamped to the business's available balance. Graceful: a broke
+  // business pays what it can (possibly 0); the lay-off always proceeds. The
+  // transfer carries a deterministic requestId (saveId, simSecond, businessId)
+  // so a replayed lay-off (save/load mid-action) does not double-apply.
+  // `business.wageRate` is a bigint minor-units string; Number() is safe
+  // because wageRate is bounded by the PROVISIONAL_BUSINESS_WAGE_DEFAULT
+  // magnitude (no precision loss at these scales).
+  let severancePaid = 0n;
+  if (actual > 0 && business.wageRate !== '0') {
+    const severanceOwed = BigInt(
+      Math.floor(
+        Number(business.wageRate) * actual * PROVISIONAL_BUSINESS_SEVERANCE_PAY_PERIODS,
+      ),
+    );
+    if (severanceOwed > 0n) {
+      const businessBalance = getBalance(next, businessId);
+      severancePaid = severanceOwed > businessBalance ? businessBalance : severanceOwed;
+      if (severancePaid > 0n) {
+        next = transfer(next, {
+          sourceAccount: businessId,
+          destinationAccount: PROVISIONAL_ECONOMY_AUTHORITY_ACCOUNT_ID,
+          amount: severancePaid.toString(10),
+          category: CATEGORY_BUSINESS_SEVERANCE,
+          description: `Business severance: ${businessId} (${actual} employees laid off)`,
+          timestamp: state.clock.elapsedSeconds,
+          requestId: `business-severance:${state.metadata.saveId}:${state.clock.elapsedSeconds}:${businessId}`,
+        });
+        // Sync the business.cash mirror to the new account balance (same
+        // coupling as player.personalCash — see syncBusinessCash).
+        next = syncBusinessCash(next, businessId);
+      }
+    }
+  }
+
   const events: SimulationEvent[] = [
     {
       type: 'employees-laid-off',
       at: state.clock.elapsedSeconds,
-      payload: { businessId, count: actual, employeesAfter },
+      payload: {
+        businessId,
+        count: actual,
+        employeesAfter,
+        severancePaid: severancePaid.toString(10),
+      },
     },
   ];
   return { state: next, events };
