@@ -385,19 +385,20 @@ work. Ordered by dependency/risk.
       1365/1365 ✓.
 - [ ] **W91** Tier 3 modeling refinements (the larger lifts, batch by system):
       Q7.2 (research-unlock gating on equipment/business capabilities), Q8.6
-      (`insufficient-energy` automation reason), Q8.7 (slow-release fertilizer),
-      Q8.8 (verify soil pH/compaction/microbial modeled vs stubbed), Q9.3
-      (per-input `consumptionRatios`), Q9.4 (fractional accumulators for
-      sub-minor-unit accrual), Q9.7 (severance on lay-off), Q10.1
-      (`apply-water`/`apply-fertilizer` inventory consumption — currently a
-      no-op on inventory), Q10.2 (CPI-weighted inflation index), Q11.1 (wire
-      in-step events through `SystemContext` — event-triggered policies always
-      fire `condition-not-met` today), Q11.3 (`landUse` accumulator for
-      `landDisturbance`), Q11.5 (derive `resourceConsumption` at
+      (`insufficient-energy` automation reason — **DONE 2026-12-02**, see findings
+      below), Q8.7 (slow-release fertilizer), Q8.8 (verify soil pH/compaction/
+      microbial modeled vs stubbed), Q9.3 (per-input `consumptionRatios`), Q9.4
+      (fractional accumulators for sub-minor-unit accrual), Q9.7 (severance on
+      lay-off), Q10.1 (`apply-water`/`apply-fertilizer` inventory consumption —
+      currently a no-op on inventory), Q10.2 (CPI-weighted inflation index),
+      Q11.1 (wire in-step events through `SystemContext` — event-triggered
+      policies always fire `condition-not-met` today), Q11.3 (`landUse`
+      accumulator for `landDisturbance`), Q11.5 (derive `resourceConsumption` at
       `purchase-equipment`), Q12.3 (verify/build dynamic screen-reader
-      description), Q13.2 (auto-dismiss non-actionable notifications), Q15.1
-      (Page Visibility sim-pause — preferred race mitigation; BLOCK stays for
-      launch), Q5.2 (smokestacks/sun/haze scene feedback).
+      description), Q13.2 (auto-dismiss non-actionable notifications —
+      **DEFERRED 2026-12-02**, see findings below), Q15.1 (Page Visibility
+      sim-pause — preferred race mitigation; BLOCK stays for launch), Q5.2
+      (smokestacks/sun/haze scene feedback).
       **Findings (Q10.1, investigated 2026-12-01):** the `apply-water`
       (`actions/handlers.ts:437`) + `apply-fertilizer` (`:486`) handlers are
       deliberately free — their comments say "P3's EconomySystem will handle the
@@ -418,6 +419,46 @@ work. Ordered by dependency/risk.
       accumulates to a whole unit before sale). Q9.4 is a DEFERRED concern — it
       matters only when per-tick interest accrual (or similar fractional accrual)
       is added; revisit then + add a carry-accumulator field at the accrual site.
+      **Findings (Q8.6, DONE 2026-12-02):** the `automation-skipped` reason enum
+      (`shared/src/schemas/events-automation.ts:82`) previously had only
+      `insufficient-resources`, + the energy-shortfall gate in `executeAutomation`
+      (`automation/execute.ts:287`) deliberately reused it — multiple doc comments
+      explicitly noted "the frozen reason enum has no `insufficient-energy`
+      variant, so the energy shortfall reuses the resources reason." Q8.6 adds the
+      `insufficient-energy` variant + swaps the single emission site (the energy
+      pre-check in `execute.ts`) to emit it. The input-resource shortfall path
+      (`execute.ts:274`, the inventory case) correctly stays `insufficient-resources`.
+      The split is a real semantic improvement: the player's remediation differs
+      (build/charge more solar + battery capacity vs. acquire more input
+      resources), + the new reason is reachable in production (fertilization /
+      irrigation / harvesting / monitoring equipment all declare positive
+      `baseEnergyConsumption` in content). No schema migration needed — the
+      `automation-skipped` event is transient (not persisted on GameState); the
+      Zod enum widening is backward-compatible (old events still parse). The
+      `evaluate.ts` `SkipReason` alias is unchanged (energy is an execution
+      outcome, not an evaluation outcome). Updated the energy-skip assertions in
+      `automation-energy-e2e.test.ts` + `energy-pool.test.ts`; the
+      resource-inventory assertion in `automation.test.ts:454` stays
+      `insufficient-resources`. shared + sim typecheck ✓; shared + sim suite
+      1368/1368 ✓; web event/automation/notification tests 55/55 ✓.
+      **Findings (Q13.2, investigated + DEFERRED 2026-12-02):** the literal
+      framing ("auto-dismiss non-actionable notifications") is muddled —
+      non-actionable notifications are ALREADY filtered out of the visible panel
+      (the `ACTIONABLE_NOTIFICATION_CODES` whitelist at
+      `apps/web/components/dashboard/NotificationsPanel.tsx:95-108` gates which
+      codes render); non-actionable codes only accumulate invisibly in the bounded
+      FIFO buffer (capped at `PROVISIONAL_UI_MAX_NOTIFICATIONS = 20`). So
+      "auto-dismiss non-actionable" as stated would only clear the invisible
+      buffer — low user value. The valuable version — auto-dismiss stale
+      *actionable* warnings (e.g. a `low-funds` warning once funds recover) —
+      needs a design decision: a TTL on actionable notifications (the
+      `UiNotification.createdAtMs` field already exists + is documented as
+      reserved for auto-dismiss, but has no consumer), OR a re-evaluation pass
+      that re-checks the condition. `info` ≠ non-actionable in this codebase
+      (severity is a display/ARIA property; actionability is a code-whitelist
+      property — they're orthogonal). Deferred until the design call (TTL vs.
+      re-evaluation, + which severities auto-dismiss) is made; not a safe
+      unilateral add-on.
 - [ ] **W92** Tier 2 cosmetic line — environment/background skins (Q4.1:
       time-of-day moods + biome backdrops), then tree skins. Reuses the W67
       catalog infra. Deferred Phase 4 cosmetics stay gated on commercial release
@@ -438,6 +479,28 @@ B/C/D/E is depth/polish/implementation, not gating.
 
 ## Changelog
 
+- 2026-12-02 — **W91 / Q8.6** `insufficient-energy` automation skip reason:
+  added the `insufficient-energy` variant to the `automation-skipped` reason
+  enum (`shared/src/schemas/events-automation.ts:82`) + swapped the single
+  emission site — the energy-pool pre-check in `executeAutomation`
+  (`automation/execute.ts:287`) — from `insufficient-resources` to
+  `insufficient-energy`. Previously the energy shortfall deliberately reused
+  `insufficient-resources` ("the frozen reason enum has no insufficient-energy
+  variant"); the split is a real semantic improvement — the player's
+  remediation differs (build/charge solar + battery vs. acquire input
+  resources) + the new reason is reachable in production (fertilization /
+  irrigation / harvesting / monitoring equipment all declare positive
+  `baseEnergyConsumption`). The input-resource shortfall path stays
+  `insufficient-resources`. No schema migration (the event is transient; the
+  Zod enum widening is backward-compatible). Updated energy-skip assertions in
+  `automation-energy-e2e.test.ts` + `energy-pool.test.ts`; the inventory
+  assertion in `automation.test.ts:454` is unchanged. shared + sim typecheck ✓;
+  shared + sim suite 1368/1368 ✓; web event/automation/notification tests
+  55/55 ✓. Also investigated Q13.2 (auto-dismiss non-actionable notifications)
+  → DEFERRED: non-actionable notifications are already filtered out of the
+  visible panel (the `ACTIONABLE_NOTIFICATION_CODES` whitelist gates rendering),
+  so the literal framing is low-value; the valuable version (auto-dismiss stale
+  actionable warnings) needs a TTL-vs-re-evaluation design decision.
 - 2026-12-02 — **W88(a)** DR-6 RNG stream isolation foundation: extended
   `rngStreamsSchema` with `progression` / `environment` / `business` /
   `automation` sub-stream slots (all `rngStateSchema`, required — matching the

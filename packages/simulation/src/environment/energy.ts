@@ -18,10 +18,11 @@
  *     When an automation with `energyConsumption > 0` fires, the per-tick draw
  *     (`energyConsumption × stepSeconds / SECONDS_PER_DAY`, matching the
  *     maintenance pro-rating pattern) is debited from `energy.stored`. If the
- *     pool has less than the draw, the automation is skipped (reason
- *     `insufficient-resources` — the frozen `automation-skipped` reason enum
- *     has no `insufficient-energy` variant, so the energy shortfall reuses the
- *     resources reason; semantically energy IS a resource).
+ *     pool has less than the draw, the automation is skipped with reason
+ *     `insufficient-energy` (Q8.6, 2026-12-02 — split out from
+ *     `insufficient-resources` so the player's remediation is distinct:
+ *     build/charge more solar + battery capacity vs. acquire more input
+ *     resources).
  *   - `daylightFactor` — the fraction of full sun available this tick, from
  *     the WeatherSystem's just-produced weather (the condition's
  *     `lightFactorMultiplier`) crossed with the day/night cycle.
@@ -79,9 +80,9 @@ export function computeEnergyDebit(energyConsumption: number, stepSeconds: numbe
  * Whether the energy pool has enough stored to cover the automation's per-fire
  * draw. Always true when the automation has no energy consumption
  * (`energyConsumption <= 0`). The caller (executeAutomation) emits
- * `automation-skipped` with reason `insufficient-resources` when this returns
- * false (the frozen reason enum has no `insufficient-energy` variant — energy
- * is treated as a resource).
+ * `automation-skipped` with reason `insufficient-energy` when this returns
+ * false (Q8.6, 2026-12-02 — energy is distinct from input resources: the
+ * player remediates by building/charging solar + battery capacity).
  */
 export function hasEnergy(
   env: EnvironmentState,

@@ -11,8 +11,9 @@
  *      cycle in isolation.
  *   2. executeAutomation wiring — on-fire energy debit (stored decreases by
  *      the per-tick draw); insufficient pool → `automation-skipped` reason
- *      `insufficient-resources` (the frozen enum has no `insufficient-energy`
- *      variant), `lastRunAt` NOT advanced, stored unchanged.
+ *      `insufficient-energy` (Q8.6 — split from `insufficient-resources` so the
+ *      energy shortfall is distinct from the input-resource shortfall),
+ *      `lastRunAt` NOT advanced, stored unchanged.
  *   3. System integration (engine.advance) — the AutomationSystem solar
  *      pre-pass banks generation (compared against a no-solar control so the
  *      baseline consumption cancels); the EnvironmentSystem derives capacity
@@ -292,7 +293,7 @@ describe('executeAutomation — energy debit on fire (R-P6-3)', () => {
     expect(state.world.environment.energy.stored).toBe(10);
   });
 
-  it('skips with insufficient-resources when the pool is short, lastRunAt NOT advanced, stored unchanged', () => {
+  it('skips with insufficient-energy when the pool is short, lastRunAt NOT advanced, stored unchanged', () => {
     let state = freshState();
     state = setSoilWater(state, 20); // threshold met
     state = setEnergy(state, 0.5); // stored = 0.5 < 1.0 draw
@@ -309,12 +310,12 @@ describe('executeAutomation — energy debit on fire (R-P6-3)', () => {
       stepSeconds: STEP,
       rng: Rng.fromSeed(1),
     });
-    // Skipped with the resources reason (the frozen enum has no
-    // insufficient-energy variant — energy IS a resource).
+    // Skipped with the energy reason (Q8.6 — split from insufficient-resources;
+    // energy shortfall ≠ input-resource shortfall).
     const skipped = result.events.find((e) => e.type === 'automation-skipped');
     expect(skipped).toBeDefined();
     expect(skipped!.type === 'automation-skipped' && skipped!.payload.reason).toBe(
-      'insufficient-resources',
+      'insufficient-energy',
     );
     // lastRunAt NOT advanced (retries next tick when the pool is replenished).
     expect(result.state.automation[0]!.lastRunAt).toBe(0);

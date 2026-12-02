@@ -11,8 +11,9 @@
  *     → energy-hungry automation fires (threshold met + pool covers the draw)
  *       → executeAutomation debits the per-fire draw from energy.stored
  *     → when the pool drops below the per-fire draw, the hungry automation is
- *       skipped with reason `insufficient-resources` (the frozen reason enum
- *       has no `insufficient-energy` variant — energy IS a resource),
+ *       skipped with reason `insufficient-energy` (Q8.6 — the energy shortfall
+ *       gets its own reason, distinct from the input-resource shortfall so the
+ *       player's remediation is clear: build/charge solar + battery capacity),
  *       `lastRunAt` NOT advanced (retries when the pool is replenished)
  *
  * The solar-generation magnitude depends on the WeatherSystem's just-rolled
@@ -216,7 +217,7 @@ describe('energy-hungry automation: fire → debit → deplete → skip (R-P6-3)
     // No solar panels → no generation → the pool only drains. The chain:
     //   tick 1: stored 3.0 → fires, debits 1.0 → ~1.99 (after baseline)
     //   tick 2: stored ~1.99 → fires, debits 1.0 → ~0.99 (after baseline)
-    //   tick 3: stored ~0.99 < 1.0 draw → skipped (insufficient-resources)
+    //   tick 3: stored ~0.99 < 1.0 draw → skipped (insufficient-energy)
     const hungry = makeAutomation({
       id: 'hungry',
       energyConsumption: 1440, // per-fire draw = 1.0
@@ -229,7 +230,7 @@ describe('energy-hungry automation: fire → debit → deplete → skip (R-P6-3)
     state = r1.state;
     const t1 = eventsOfType(r1.events, 'automation-triggered');
     const s1 = r1.events.find(
-      (e) => e.type === 'automation-skipped' && e.payload.reason === 'insufficient-resources',
+      (e) => e.type === 'automation-skipped' && e.payload.reason === 'insufficient-energy',
     );
     expect(t1.length).toBe(1);
     expect(s1).toBeUndefined();
@@ -243,14 +244,14 @@ describe('energy-hungry automation: fire → debit → deplete → skip (R-P6-3)
     expect(t2.length).toBe(1);
     expect(state.world.environment.energy.stored).toBeLessThan(1.0); // now depleted below the draw
 
-    // --- tick 3: depleted → skipped (insufficient-resources), lastRunAt NOT
+    // --- tick 3: depleted → skipped (insufficient-energy), lastRunAt NOT
     //     advanced on the skipped tick (it WAS advanced on ticks 1+2) ---
     const lastRunAtAfterTick2 = state.automation.find((a) => a.id === 'hungry')!.lastRunAt;
     const r3 = engine.advance(state, STEP);
     state = r3.state;
     const t3 = eventsOfType(r3.events, 'automation-triggered');
     const s3 = r3.events.find(
-      (e) => e.type === 'automation-skipped' && e.payload.reason === 'insufficient-resources',
+      (e) => e.type === 'automation-skipped' && e.payload.reason === 'insufficient-energy',
     );
     expect(t3.length).toBe(0); // did NOT fire
     expect(s3).toBeDefined(); // skipped for energy
@@ -275,7 +276,7 @@ describe('energy-hungry automation: fire → debit → deplete → skip (R-P6-3)
     expect(eventsOfType(r1.events, 'automation-triggered').length).toBe(0);
     expect(
       r1.events.find(
-        (e) => e.type === 'automation-skipped' && e.payload.reason === 'insufficient-resources',
+        (e) => e.type === 'automation-skipped' && e.payload.reason === 'insufficient-energy',
       ),
     ).toBeDefined();
 
@@ -287,7 +288,7 @@ describe('energy-hungry automation: fire → debit → deplete → skip (R-P6-3)
     expect(eventsOfType(r2.events, 'automation-triggered').length).toBe(1);
     expect(
       r2.events.find(
-        (e) => e.type === 'automation-skipped' && e.payload.reason === 'insufficient-resources',
+        (e) => e.type === 'automation-skipped' && e.payload.reason === 'insufficient-energy',
       ),
     ).toBeUndefined();
   });

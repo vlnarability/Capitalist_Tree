@@ -278,17 +278,17 @@ export function executeAutomation(
 
   // 1b. Pre-check the energy pool (P7c — resolves R-P6-3). If the automation
   //     has a positive `energyConsumption` and the pool has less than the
-  //     per-fire draw, skip with reason `insufficient-resources` (the frozen
-  //     `automation-skipped` reason enum has no `insufficient-energy` variant,
-  //     so the energy shortfall reuses the resources reason — energy IS a
-  //     resource). `lastRunAt` is NOT advanced (retries next tick when the
-  //     pool is replenished by solar generation). Equipment with
+  //     per-fire draw, skip with reason `insufficient-energy` (Q8.6, 2026-12-02
+  //     — split out from `insufficient-resources` so the player's remediation
+  //     is distinct: build/charge more solar + battery capacity vs. acquire
+  //     more input resources). `lastRunAt` is NOT advanced (retries next tick
+  //     when the pool is replenished by solar generation). Equipment with
   //     `energyConsumption <= 0` (solar-panel, battery, harvester-t1) passes.
   if (automation.energyConsumption > 0 && !hasEnergy(state.world.environment, automation.energyConsumption, stepSeconds)) {
     events.push({
       type: 'automation-skipped',
       at: now,
-      payload: { automationId, reason: 'insufficient-resources' },
+      payload: { automationId, reason: 'insufficient-energy' },
     });
     return { state, events };
   }

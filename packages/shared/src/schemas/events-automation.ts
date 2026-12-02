@@ -71,6 +71,13 @@ export type AutomationTriggeredEvent = z.infer<typeof automationTriggeredEventSc
  *     inventory). The engine declines rather than throwing — automation
  *     failure must not crash the sim (mirrors P3c's graceful insufficient-
  *     funds handling, GDD §16.3).
+ *   - `insufficient-energy`: the policy's action would draw energy from the
+ *     pool (`energyConsumption > 0`) but `energy.stored` is below the per-
+ *     fire draw (Q8.6, 2026-12-02 — split out from `insufficient-resources`
+ *     so the player's remediation is distinct: build/charge more solar +
+ *     battery capacity vs. acquire more input resources). `lastRunAt` is NOT
+ *     advanced (retries next tick when the pool is replenished by solar
+ *     generation).
  */
 export const automationSkippedEventSchema = z.object({
   type: z.literal('automation-skipped'),
@@ -79,7 +86,13 @@ export const automationSkippedEventSchema = z.object({
     /** Automation that was evaluated and skipped. */
     automationId: z.string().min(1),
     /** Why the engine declined to run the action this tick. */
-    reason: z.enum(['cooldown', 'disabled', 'condition-not-met', 'insufficient-resources']),
+    reason: z.enum([
+      'cooldown',
+      'disabled',
+      'condition-not-met',
+      'insufficient-resources',
+      'insufficient-energy',
+    ]),
   }),
 });
 export type AutomationSkippedEvent = z.infer<typeof automationSkippedEventSchema>;
