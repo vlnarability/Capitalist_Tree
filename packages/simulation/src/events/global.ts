@@ -60,6 +60,7 @@ import {
   PROVISIONAL_EVENT_SEVERITY_SCALING,
   PROVISIONAL_GOVERNMENT_POLICY_INTERVAL_DAYS,
   PROVISIONAL_MONETARY_POLICY_INTERVAL_DAYS,
+  PROVISIONAL_POLICY_ADJUSTMENT_RATE,
 } from '@capitalist-tree/shared';
 import { getEventDefinitionById } from '@capitalist-tree/content';
 
@@ -74,12 +75,18 @@ const SECONDS_PER_DAY = 24 * 60 * 60;
 // `packages/shared/src/constants/events.ts`; the adjustment *rates* below are
 // @provisional tuning values local to the simulation package (rule 10).
 
-// PROVISIONAL (GDD §17: influence over governments + regulations)
+// PROMOTED to packages/shared/src/constants/decided.ts as POLICY_ADJUSTMENT_RATE
+// (DR-14 Q14.2, 2026-12-01 — W85 staged). Was a LOCAL @provisional const here
+// (R-P10-2); promoted across the package boundary + re-exported from events.ts
+// under this PROVISIONAL_ name for backward compat. Imported above from
+// @capitalist-tree/shared. No value change (0.05); retune after playtesting via
+// decided.ts. The POLICY_CONSTANTS export object below references the imported
+// value unchanged.
+//
 // Fraction by which the government tightens environmental regulations / raises
 // the carbon tax per unit of degradation, per policy decision cycle. 0.05 ≈
 // the government moves 5% of the way toward maximum stringency per cycle when
-// degradation is total. PROVISIONAL — final reactivity depends on playtesting.
-const PROVISIONAL_POLICY_ADJUSTMENT_RATE = 0.05;
+// degradation is total.
 
 // PROVISIONAL (GDD §17: currency issuance mechanics and monetary policy)
 // Market-index deviation (fraction from the 100 baseline) below which the

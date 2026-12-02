@@ -46,23 +46,28 @@
  * terms. The operating margin factor is `PROVISIONAL_BUSINESS_OPERATING_MARGIN`.
  */
 import type { BusinessState } from '@capitalist-tree/shared';
-import { PROVISIONAL_BUSINESS_OPERATING_MARGIN } from '@capitalist-tree/shared';
+import {
+  PROVISIONAL_BUSINESS_OPERATING_MARGIN,
+  BUSINESS_VALUATION_INTERVAL_SECONDS,
+} from '@capitalist-tree/shared';
+// Re-export for backward compat of this module's public surface (the const was
+// `export const` before W85; promotion moves the definition to decided.ts but
+// keeps the name importable from here).
+export { BUSINESS_VALUATION_INTERVAL_SECONDS };
 import { sumAssets, sumLiabilities, parseBusinessAmount } from './accounting.js';
 
-/**
- * Cadence on which the BusinessSystem recomputes valuation, in simulation
- * seconds. One sim day (86400 s) — valuation refreshes once per in-game day,
- * not every tick, so it does not flicker with per-tick wage/input payments
- * (TDD §11). @provisional — tunable; promote to a shared PROVISIONAL_
- * constant once playtesting calibrates it.
- *
- * R-P8-5 (carry-forward): this is a LOCAL @provisional const (NOT promoted
- * to a shared `PROVISIONAL_BUSINESS_*` constant in `packages/shared/src/
- * constants/business.ts`). P8a froze `packages/shared` before the cadence
- * was tuned; promoting it would need a constants-file addition
- * (backward-compatible, no migration). See docs/business.md §16 (R-P8-5).
- */
-export const BUSINESS_VALUATION_INTERVAL_SECONDS = 24 * 60 * 60;
+// PROMOTED to packages/shared/src/constants/decided.ts as
+// BUSINESS_VALUATION_INTERVAL_SECONDS (DR-14 Q9.5, 2026-12-01 — W85 staged).
+// Was a LOCAL @provisional const here (R-P8-5); promoted across the package
+// boundary + re-exported from business.ts under the SAME name for backward
+// compat. Imported above from @capitalist-tree/shared (and re-exported so this
+// module's public surface is unchanged). No value change (86400 s = 1 sim day);
+// retune after playtesting via decided.ts.
+//
+// Cadence on which the BusinessSystem recomputes valuation, in simulation
+// seconds. One sim day (86400 s) — valuation refreshes once per in-game day,
+// not every tick, so it does not flicker with per-tick wage/input payments
+// (TDD §11 — valuation ≠ liquidity).
 
 /**
  * Recompute a business's valuation from its balance sheet + profitability.

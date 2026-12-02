@@ -59,6 +59,7 @@ import {
   PROVISIONAL_PRESTIGE_LEGACY_MULTIPLIER_PER_TRAIT,
   PROVISIONAL_PRESTIGE_PRESERVED_RESOURCES,
   PROVISIONAL_PRESTIGE_GENERATION_MIN_DURATION_DAYS,
+  PROVISIONAL_PRESTIGE_MULTIPLIER_PER_GENERATION,
 } from '@capitalist-tree/shared';
 import { findSpeciesById } from '@capitalist-tree/content';
 import { SECONDS_PER_DAY } from '../systems/time-system.js';
@@ -68,16 +69,18 @@ import { inheritTraits } from './genetics.js';
 /** The genetics slice of ProgressionState (activeTraits + availableTraits + originalLineageId). */
 type GeneticsState = ProgressionState['genetics'];
 
-// PROVISIONAL (GDD §17: Prestige and Generational Progression — §11.3)
+// PROMOTED to packages/shared/src/constants/decided.ts as
+// PRESTIGE_MULTIPLIER_PER_GENERATION (DR-14 Q7.6, 2026-12-01 — W85 staged).
+// Was a LOCAL @provisional const here (R-P9-7); promoted across the package
+// boundary + re-exported from progression.ts under this PROVISIONAL_ name for
+// backward compat. Imported above from @capitalist-tree/shared. No value change
+// (0.1); retune after playtesting via decided.ts.
 //
 // The prestige multiplier grows with each completed generation, rewarding
 // sustained lineage development (GDD §11.3 — generational progress, not a
-// numerical reset-for-multiplier). `prestigeMultiplier = 1 + 0.1 *
-// totalGenerations` (after increment). PROVISIONAL — tuned during playtesting.
-// R-P9-7: this growth constant is a LOCAL @provisional (NOT promoted to a
-// shared PROVISIONAL_PRESTIGE_ constant in packages/shared); promote it once
-// playtesting calibrates the prestige-multiplier curve.
-const PROVISIONAL_PRESTIGE_MULTIPLIER_PER_GENERATION = 0.1;
+// numerical reset-for-multiplier). `prestigeMultiplier = 1 +
+// PROVISIONAL_PRESTIGE_MULTIPLIER_PER_GENERATION * totalGenerations` (after
+// increment).
 
 // ---------------------------------------------------------------------------
 // computeGenerationStart

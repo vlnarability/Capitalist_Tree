@@ -5,7 +5,7 @@ against the actual codebase, git history, and review docs. Items are marked
 `[x]` (confirmed shipped) or `[ ]` (open). **This doc is updated as changes
 are confirmed in code** — see the changelog at the bottom.
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 
 ---
 
@@ -277,26 +277,36 @@ work. Ordered by dependency/risk.
       (13 tests): each of the 12 default systems shares the majority of its
       top-level slices by reference (===) — a regression to a full
       `structuredClone(state)` would share 0 + fail immediately. + count guard.
-- [~] **W85** Tier 2 provisional-constant promotion batch — **PARTIAL 2026-12-01**.
-      - [x] **Done (2 shared constants):** `PROVISIONAL_ACHIEVEMENT_CHECK_INTERVAL_TICKS`
+- [x] **W85** Tier 2 provisional-constant promotion batch — **DONE 2026-12-02**.
+      - [x] **Done (2 shared constants, 2026-12-01):** `PROVISIONAL_ACHIEVEMENT_CHECK_INTERVAL_TICKS`
         (Q7.5) + `PROVISIONAL_REGIONAL_AGGREGATION_WEIGHTS` (Q14.1) promoted to
         `decided.ts` as `ACHIEVEMENT_CHECK_INTERVAL_TICKS` /
         `REGIONAL_AGGREGATION_WEIGHTS` (pure re-export under the old PROVISIONAL_
         names for backward compat; no value change, no consumer rewrite). sim
         typecheck ✓ + 1285/1285 ✓.
-      - [ ] **Staged (3 local-sim constants — cross-package import rewiring):**
-        Q7.6 `PROVISIONAL_PRESTIGE_MULTIPLIER_PER_GENERATION` (local in
-        `simulation/src/progression/prestige.ts:80`), Q14.2
-        `PROVISIONAL_POLICY_ADJUSTMENT_RATE` (local in
+      - [x] **Done (3 local-sim constants — cross-package import rewiring,
+        2026-12-02):** Q7.6 `PROVISIONAL_PRESTIGE_MULTIPLIER_PER_GENERATION`
+        (was local in `simulation/src/progression/prestige.ts:80`), Q14.2
+        `PROVISIONAL_POLICY_ADJUSTMENT_RATE` (was local in
         `simulation/src/events/global.ts:82`), Q9.5
-        `BUSINESS_VALUATION_INTERVAL_SECONDS` (local in
-        `simulation/src/business/valuation.ts:65`). Each: add to `decided.ts`, add
-        a backward-compat re-export to `provisional.ts`, replace the local `const`
-        with an import from `@capitalist-tree/shared` (keep the old name). Q8.4
-        `daylightFactor` is a function (no promotion — "keep the proxy" stands).
-        Q12.1 rendering provisionals + Q14.3/Q14.4 climate/market tuning follow
-        the same pattern. Q5.5 canopy curve is a value change (piecewise). EXCEPT
-        DR-1 balance constants + moneySupplyGrowth (gated on W82).
+        `BUSINESS_VALUATION_INTERVAL_SECONDS` (was local in
+        `simulation/src/business/valuation.ts:65`). Each: added to `decided.ts`
+        (unprefixed name `PRESTIGE_MULTIPLIER_PER_GENERATION` /
+        `POLICY_ADJUSTMENT_RATE` / `BUSINESS_VALUATION_INTERVAL_SECONDS`) + a
+        backward-compat re-export from the TOPICAL constants file
+        (`progression.ts` / `events.ts` / `business.ts`) under the old name (the
+        valuation one keeps its unprefixed name — it never carried a PROVISIONAL_
+        prefix); the originating sim file now imports it from
+        `@capitalist-tree/shared` instead of declaring it locally. No value
+        change (0.1 / 0.05 / 86400); no consumer rewrite (the import sites +
+        the `POLICY_CONSTANTS` export object keep the same names).
+        `valuation.ts` re-exports the name so its public module surface is
+        unchanged. Q8.4 `daylightFactor` is a function (no promotion — "keep the
+        proxy" stands). Q12.1 rendering provisionals + Q14.3/Q14.4 climate/market
+        tuning follow the same pattern (future). Q5.5 canopy curve is a value
+        change (piecewise). EXCEPT DR-1 balance constants + moneySupplyGrowth
+        (gated on W82). shared + sim typecheck ✓; shared + sim suite
+        1365/1365 ✓ (shared 77, sim 1288).
 - [x] **W86** unify `events/random.ts` `seasonFromDay` (Q2.6). **DONE
       2026-12-01** — deleted the local 365-day `seasonFromDay`; event triggers
       now read `state.clock.season` (the TimeSystem-derived, climate-aware
@@ -415,6 +425,17 @@ B/C/D/E is depth/polish/implementation, not gating.
 
 ## Changelog
 
+- 2026-12-02 — **W85** (complete) Tier 2 constant promotion — finished the 3
+  staged local-sim constants: promoted `PROVISIONAL_PRESTIGE_MULTIPLIER_PER_GENERATION`
+  (Q7.6, prestige.ts) → `PRESTIGE_MULTIPLIER_PER_GENERATION`,
+  `PROVISIONAL_POLICY_ADJUSTMENT_RATE` (Q14.2, events/global.ts) →
+  `POLICY_ADJUSTMENT_RATE`, + `BUSINESS_VALUATION_INTERVAL_SECONDS` (Q9.5,
+  business/valuation.ts, unprefixed) from local sim `const`s to `decided.ts`.
+  Each re-exported from its topical constants file (progression.ts / events.ts /
+  business.ts) under the old name; the originating file imports it from
+  `@capitalist-tree/shared`. No value change (0.1 / 0.05 / 86400); no consumer
+  rewrite (POLICY_CONSTANTS + all usage sites unchanged). shared + sim typecheck
+  ✓; shared + sim suite 1365/1365 ✓.
 - 2026-12-01 — **W90** Natural Balance sliding-window stability check (Q7.4):
   replaced the `ecosystemResilience > 0.8` proxy (static "healthy now") with a
   real year-over-year stability check — `eventState.global.stabilityHistory`

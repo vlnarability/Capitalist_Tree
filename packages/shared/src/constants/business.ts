@@ -58,6 +58,15 @@ export const PROVISIONAL_BUSINESS_BANKRUPTCY_THRESHOLD = '-1000';
 // is the provisional profitability input. 0.10 = 10% margin (PROVISIONAL).
 export const PROVISIONAL_BUSINESS_OPERATING_MARGIN = 0.10;
 
+// PROMOTED to ./decided.ts as BUSINESS_VALUATION_INTERVAL_SECONDS (DR-14 Q9.5,
+// 2026-12-01 — W85 staged). Was a LOCAL const in
+// simulation/src/business/valuation.ts; promoted across the package boundary so
+// the originating file imports it from @capitalist-tree/shared. Re-exported
+// here under the SAME name (the original local const never carried a PROVISIONAL_
+// prefix) for backward compat; valuation.ts imports it from
+// @capitalist-tree/shared. No value change.
+export { BUSINESS_VALUATION_INTERVAL_SECONDS } from './decided.js';
+
 // ---------------------------------------------------------------------------
 // DEBT & INTEREST (GDD §8.4 — debt and interest growth pressure)
 // ---------------------------------------------------------------------------

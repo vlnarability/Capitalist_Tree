@@ -146,6 +146,14 @@ export const PROVISIONAL_LOBBY_INFLUENCE_RATE = 0.05;
 // new code should import the unprefixed name from @capitalist-tree/shared.
 export { REGIONAL_AGGREGATION_WEIGHTS as PROVISIONAL_REGIONAL_AGGREGATION_WEIGHTS } from './decided.js';
 
+// PROMOTED to ./decided.ts as POLICY_ADJUSTMENT_RATE (DR-14 Q14.2, 2026-12-01 —
+// W85 staged). Was a LOCAL const in simulation/src/events/global.ts; promoted
+// across the package boundary so the originating file imports it from
+// @capitalist-tree/shared. Re-exported here under the PROVISIONAL_ name for
+// backward compat; global.ts imports the PROVISIONAL_ alias (keeps its usage
+// sites + the POLICY_CONSTANTS export object unchanged). No value change.
+export { POLICY_ADJUSTMENT_RATE as PROVISIONAL_POLICY_ADJUSTMENT_RATE } from './decided.js';
+
 // PROVISIONAL (GDD §17: Environmental recovery timescales)
 //
 // Biodiversity level (0-1) below which species loss becomes irreversible

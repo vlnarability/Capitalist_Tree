@@ -96,6 +96,14 @@ export const PROVISIONAL_TRAIT_MAGNITUDE_DEFAULT = 0.75;
 // new code should import the unprefixed name from @capitalist-tree/shared.
 export { ACHIEVEMENT_CHECK_INTERVAL_TICKS as PROVISIONAL_ACHIEVEMENT_CHECK_INTERVAL_TICKS } from './decided.js';
 
+// PROMOTED to ./decided.ts as PRESTIGE_MULTIPLIER_PER_GENERATION (DR-14 Q7.6,
+// 2026-12-01 — W85 staged). Was a LOCAL const in
+// simulation/src/progression/prestige.ts; promoted across the package boundary
+// so the originating file imports it from @capitalist-tree/shared. Re-exported
+// here under the PROVISIONAL_ name for backward compat; prestige.ts imports the
+// PROVISIONAL_ alias (keeps its usage sites unchanged). No value change.
+export { PRESTIGE_MULTIPLIER_PER_GENERATION as PROVISIONAL_PRESTIGE_MULTIPLIER_PER_GENERATION } from './decided.js';
+
 // ---------------------------------------------------------------------------
 // P11 (W18 / RV4-F-M6): shared achievement + objective thresholds. Pre-fix,
 // the achievement (achievements.ts) + objective (objectives.ts) evaluators

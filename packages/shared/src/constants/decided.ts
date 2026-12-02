@@ -126,3 +126,50 @@ export const ACHIEVEMENT_CHECK_INTERVAL_TICKS = 60;
 // + settled choice; exercised by the EventSystem + regional tests. Re-exported
 // from events.ts under the PROVISIONAL_ name for backward compat.
 export const REGIONAL_AGGREGATION_WEIGHTS = 'population' as 'population' | 'area';
+
+// ---------------------------------------------------------------------------
+// W85 staged promotion (2026-12-01) — local @provisional constants promoted
+// across the package boundary. Each was a LOCAL const in a simulation source
+// file (NOT in packages/shared), per the "R-P*-N: local @provisional" carry-
+// forward convention. W85 promotes them to decided.ts (the canonical home for
+// resolved constants) + re-exports each from provisional.ts under the old name
+// so the originating file imports it from `@capitalist-tree/shared` instead of
+// declaring it locally. No value change; no consumer rewrite (the import sites
+// keep the same name). These are tuning constants exercised by the DR-1 bot +
+// the long-horizon runners + are no longer on the tuning loop. Retune after
+// playtest.
+// ---------------------------------------------------------------------------
+
+// DECIDED (promoted from the local PROVISIONAL_PRESTIGE_MULTIPLIER_PER_GENERATION
+// in simulation/src/progression/prestige.ts — DR-14 Q7.6, 2026-12-01). The
+// per-generation prestige-multiplier growth constant: `prestigeMultiplier = 1 +
+// PRESTIGE_MULTIPLIER_PER_GENERATION * totalGenerations` (GDD §11.3 — prestige
+// is generational progress, not a numerical reset-for-multiplier). 0.1 ≈ each
+// completed generation grows the multiplier by 10%. Exercised by the
+// applyPrestigeReset path + prestige tests. Re-exported from provisional.ts
+// under the PROVISIONAL_ name for backward compat; prestige.ts imports it from
+// @capitalist-tree/shared.
+export const PRESTIGE_MULTIPLIER_PER_GENERATION = 0.1;
+
+// DECIDED (promoted from the local PROVISIONAL_POLICY_ADJUSTMENT_RATE in
+// simulation/src/events/global.ts — DR-14 Q14.2, 2026-12-01). The fraction by
+// which the government tightens environmental regulations / raises the carbon
+// tax per unit of degradation, per policy-decision cycle (GDD §148-152 —
+// influence over governments + regulations). 0.05 ≈ the government moves 5% of
+// the way toward maximum stringency per cycle when degradation is total.
+// Exercised by updateGovernmentPolicy + the event-policy tests. Re-exported
+// from provisional.ts under the PROVISIONAL_ name for backward compat; global.ts
+// imports it from @capitalist-tree/shared (the POLICY_CONSTANTS export object
+// references the imported value unchanged).
+export const POLICY_ADJUSTMENT_RATE = 0.05;
+
+// DECIDED (promoted from the local BUSINESS_VALUATION_INTERVAL_SECONDS in
+// simulation/src/business/valuation.ts — DR-14 Q9.5, 2026-12-01). The cadence
+// on which the BusinessSystem recomputes a business's valuation, in simulation
+// seconds. One sim day (86400 s) — valuation refreshes once per in-game day,
+// not every tick, so it does not flicker with per-tick wage/input payments
+// (TDD §11 — valuation ≠ liquidity). Exercised by the BusinessSystem valuation
+// recompute + business tests. Re-exported from provisional.ts under the SAME
+// name (no PROVISIONAL_ prefix — the original local const never carried one)
+// for backward compat; valuation.ts imports it from @capitalist-tree/shared.
+export const BUSINESS_VALUATION_INTERVAL_SECONDS = 24 * 60 * 60;
