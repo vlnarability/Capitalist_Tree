@@ -61,6 +61,7 @@ export const SPREADER_T2: EquipmentDefinition = {
   supportedActions: ['apply-fertilizer'],
   supportedPolicies: ['threshold', 'schedule'],
   unlockRequirements: { minTreeMaturity: 0.2 },
+  requiredResearch: 'research:precision-fertilization',
 };
 
 export const SPREADER_T3: EquipmentDefinition = {

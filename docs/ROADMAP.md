@@ -384,7 +384,8 @@ work. Ordered by dependency/risk.
       appends once per sim-year. shared + sim typecheck ✓; shared + sim suite
       1365/1365 ✓.
 - [ ] **W91** Tier 3 modeling refinements (the larger lifts, batch by system):
-      Q7.2 (research-unlock gating on equipment/business capabilities), Q8.6
+      Q7.2 (research-unlock gating on equipment/business capabilities —
+      **DONE 2026-12-02**, see findings below), Q8.6
       (`insufficient-energy` automation reason — **DONE 2026-12-02**, see findings
       below), Q8.7 (slow-release fertilizer), Q8.8 (verify soil pH/compaction/
       microbial modeled vs stubbed — **VERIFIED 2026-12-02**, see findings below),
@@ -587,6 +588,63 @@ work. Ordered by dependency/risk.
       (fully-localized sentence templates vs. English glue matching `describe.ts`)
       + the threading work. The existing W56 label is already a WCAG 2.1 AA pass
       (W56), so this is enrichment, not a gap.
+      **Findings (Q7.2, DONE 2026-12-02):** research-unlock gating on
+      equipment/business is now wired, resolving the named `R-P9-3` carry-
+      forward (`research.ts:170,369` — "Non-trait unlocks … wiring into the
+      equipment / business systems is a future task"). The research system
+      already had `isResearchUnlocked(state, nodeId)` + research nodes already
+      declared `effects.unlocks: string[]` (forward refs with no consumer).
+      Added: (a) an optional `requiredResearch: z.string().min(1).optional()`
+      field to `equipmentDefinitionSchema` + `businessTypeDefinitionSchema`
+      (default undefined = always allowed — backward-compatible: every pre-Q7.2
+      definition has no field, so existing tests + saves are unaffected); (b) a
+      `ResearchNotUnlockedError` class (`progression/errors.ts`) + a
+      `requireResearchUnlocked(state, requiredResearch, contextId)` helper
+      (`progression/research.ts`) that no-ops when the field is undefined +
+      throws when set-but-not-unlocked; (c) the gate call in both
+      `purchaseEquipmentHandler` (`automation/actions.ts`, after
+      `getEquipmentById`, before the transfer — so a rejected purchase moves no
+      money) + `purchaseBusinessHandler` (`business/actions.ts`, after
+      `requireSupportedAction`); (d) gated 3 tier-2 equipment on their
+      thematic automation research nodes — SPRINKLER_T2 →
+      `research:advanced-irrigation`, SPREADER_T2 →
+      `research:precision-fertilization`, HARVESTER_T2 →
+      `research:autonomous-harvesting` — + added the reverse `effects.unlocks`
+      mapping on those 3 research nodes (so the research UI can show what each
+      unlocks). These 3 equipment were purchased in 0 test files, so gating
+      them broke nothing. NO determinism/long-horizon/DR-1 impact (the bots
+      don't touch progression + don't purchase tier-2 equipment). +2
+      automation tests (rejected-without-research + succeeds-after-unlock);
+      the `ResearchNotUnlockedError` is thrown BEFORE the transfer, so no money
+      moves on a rejected purchase. Updated the 2 `R-P9-3` TODO comments +
+      the progression barrel header. shared + sim + content typecheck ✓;
+      shared + sim suite 1372/1372 ✓. Residual: the pre-existing
+      `unlockRequirements: { minTreeMaturity, minPlayerLevel }` field on
+      EquipmentDefinition is STILL unwired (the purchase handler doesn't check
+      it) — a separate follow-up; + no existing BUSINESS type is gated (the
+      field exists on the schema but no business definition sets it — left for
+      future content).
+      **Findings (Q10.2, investigated + DEFERRED 2026-12-02):** the inflation
+      model ALREADY EXISTS + is wired end-to-end — a Laspeyres-style basket
+      index (`computeInflationIndex` at `economy/markets.ts:285`), currently
+      UNIFORM-weighted (`Σ(price_i / basePrice_i) / N` over 8 markets). Q10.2
+      is purely a weighting change: add a `weight` field to `MarketDefinition`
+      + weight constants, + change `computeInflationIndex` to a weighted
+      average. It is well-scoped (one test, `markets.test.ts:286-300`, pins the
+      uniform-weight result `1.625` + is explicitly labeled "uniform weights" —
+      designed to be updated when weights arrive) + the determinism/long-
+      horizon bots do NOT pin inflation. BUT it is BALANCE-AFFECTING — the
+      weighted index flows into 5 consumers (well-being real purchasing power,
+      business wage pressure `applyInflationPressure`, UI real-cash display,
+      offline summary, market-price-changed events) + 1 rate consumer (the
+      authority cooling-fee trust gate). A CPI-weighted index (heavy on
+      water/fertilizer/food consumables, light on land/equipment durables)
+      would shift the index magnitude → shift well-being + wage trajectories →
+      shift the DR-1 financial-independence path. Same risk class as W88(b) —
+      deferred rather than making a unilateral balance call. The
+      `markets.ts:103` comment + `docs/economy.md` R-5 both flag the
+      CPI-weighting as the deliberate P5+ extension point, so the path is clear
+      when a balance pass is scheduled.
 - [ ] **W92** Tier 2 cosmetic line — environment/background skins (Q4.1:
       time-of-day moods + biome backdrops), then tree skins. Reuses the W67
       catalog infra. Deferred Phase 4 cosmetics stay gated on commercial release
@@ -607,6 +665,27 @@ B/C/D/E is depth/polish/implementation, not gating.
 
 ## Changelog
 
+- 2026-12-02 — **W91 / Q7.2** research-unlock gating on equipment/business
+  (resolves the named `R-P9-3` carry-forward): added an optional
+  `requiredResearch: z.string().min(1).optional()` field to
+  `equipmentDefinitionSchema` + `businessTypeDefinitionSchema` (default
+  undefined = always allowed — backward-compatible), a `ResearchNotUnlockedError`
+  class + a `requireResearchUnlocked(state, requiredResearch, contextId)` helper
+  (no-ops when undefined, throws when set-but-not-unlocked), + wired the gate
+  into `purchaseEquipmentHandler` + `purchaseBusinessHandler` (after content
+  resolution, BEFORE the money transfer — a rejected purchase moves no money).
+  Gated 3 tier-2 equipment on their thematic automation research nodes:
+  SPRINKLER_T2 → `research:advanced-irrigation`, SPREADER_T2 →
+  `research:precision-fertilization`, HARVESTER_T2 →
+  `research:autonomous-harvesting` (+ added the reverse `effects.unlocks`
+  mapping on those nodes). These 3 equipment were purchased in 0 test files →
+  zero regressions. NO determinism/DR-1 impact (bots don't touch progression or
+  tier-2 equipment). +2 automation tests (rejected-without-research +
+  succeeds-after-unlock). shared + sim + content typecheck ✓; shared + sim
+  suite 1372/1372 ✓. Also investigated Q10.2 (CPI-weighted inflation) →
+  DEFERRED: the basket index already exists (uniform-weighted); CPI-weighting
+  is well-scoped (one pinning test) but BALANCE-AFFECTING (flows into well-being
+  + wage pressure → shifts DR-1 trajectory, same risk class as W88b).
 - 2026-12-02 — **W91 / Q9.7** severance on lay-off: the `lay-off-employees`
   handler (`business/actions.ts:799`) now charges severance — debits
   `floor(wageRate × actual × PROVISIONAL_BUSINESS_SEVERANCE_PAY_PERIODS)` (new

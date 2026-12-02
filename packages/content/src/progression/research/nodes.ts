@@ -103,7 +103,8 @@ export const ADVANCED_IRRIGATION: ResearchNodeDefinition = {
   prerequisites: [],
   cost: '12', // 12 genetic-legacy points (PROVISIONAL)
   effects: {
-    description: '+0.1 irrigation automation efficiency; -10% water waste.',
+    description: '+0.1 irrigation automation efficiency; -10% water waste. Unlocks the Drip Irrigation Line (tier-2 sprinkler).',
+    unlocks: ['equipment:sprinkler-t2'],
     multiplier: 0.1,
   },
 };
@@ -119,7 +120,8 @@ export const PRECISION_FERTILIZATION: ResearchNodeDefinition = {
   prerequisites: ['research:advanced-irrigation'],
   cost: '18', // 18 genetic-legacy points (PROVISIONAL)
   effects: {
-    description: '+0.1 fertilization automation efficiency; -10% runoff pollution.',
+    description: '+0.1 fertilization automation efficiency; -10% runoff pollution. Unlocks the Drop Spreader (tier-2 spreader).',
+    unlocks: ['equipment:spreader-t2'],
     multiplier: 0.1,
   },
 };
@@ -134,7 +136,8 @@ export const AUTONOMOUS_HARVESTING: ResearchNodeDefinition = {
   prerequisites: ['research:precision-fertilization'],
   cost: '25', // 25 genetic-legacy points (PROVISIONAL)
   effects: {
-    description: '+0.15 harvest automation efficiency; -15% defoliation stress.',
+    description: '+0.15 harvest automation efficiency; -15% defoliation stress. Unlocks the Mechanical Shaker (tier-2 harvester).',
+    unlocks: ['equipment:harvester-t2'],
     multiplier: 0.15,
   },
 };

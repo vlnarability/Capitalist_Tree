@@ -61,6 +61,7 @@ export const SPRINKLER_T2: EquipmentDefinition = {
   supportedActions: ['apply-water'],
   supportedPolicies: ['threshold', 'schedule'],
   unlockRequirements: { minTreeMaturity: 0.2 },
+  requiredResearch: 'research:advanced-irrigation',
 };
 
 export const SPRINKLER_T3: EquipmentDefinition = {

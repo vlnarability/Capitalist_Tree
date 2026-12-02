@@ -98,6 +98,30 @@ export class InsufficientGeneticLegacyError extends Error {
 }
 
 /**
+ * A `purchase-equipment` / `purchase-business` action targeted content whose
+ * `requiredResearch` prerequisite is not yet unlocked (Q7.2 / R-P9-3 — GDD §11.2
+ * tech-tree gates content). Thrown so the caller can surface "complete research
+ * X first" to the player, rather than silently letting gated content be
+ * purchased. Mirrors `ResearchPrerequisitesNotMetError` (which gates research
+ * NODES on their own prereq chains); this gates CONTENT on a research node.
+ */
+export class ResearchNotUnlockedError extends Error {
+  readonly researchNodeId: string;
+  readonly contextId: string;
+
+  constructor(researchNodeId: string, contextId: string) {
+    super(
+      `Cannot purchase "${contextId}": it requires research ` +
+        `"${researchNodeId}" to be unlocked first (GDD §11.2 — tech-tree gates ` +
+        `content). Complete the research via the unlock-research action.`,
+    );
+    this.name = 'ResearchNotUnlockedError';
+    this.researchNodeId = researchNodeId;
+    this.contextId = contextId;
+  }
+}
+
+/**
  * `InsufficientSeedsError` — thrown by the `plant-seed` action handler (GAP-19 /
  * GDD §11.2 Genetic Legacy) when the tree has no seeds to plant
  * (`tree.seeds === 0`). The tree must first produce seeds via the BiologySystem's

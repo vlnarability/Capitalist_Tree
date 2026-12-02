@@ -51,6 +51,7 @@ import {
   UnknownResearchNodeError,
   ResearchPrerequisitesNotMetError,
   InsufficientGeneticLegacyError,
+  ResearchNotUnlockedError,
 } from './errors.js';
 
 // ---------------------------------------------------------------------------
@@ -165,11 +166,14 @@ export function ensureResearchNodeRecord(
  * node's `effects.unlocks` is an optional list of content ids (equipment /
  * business types / trait ids); only the ids prefixed `trait:` are routed to
  * `genetics.availableTraits`. Non-trait unlocks (equipment ids like
- * `'equipment:carbon-capture-unit'`, ownership ids like
- * `'ownership:corporation'`, etc.) are NOT extracted here — their wiring into
- * the equipment / business systems is a future task (R-P9-3). The
- * `unlock-research` event carries the node id; downstream systems read
- * `effects.unlocks` from the content definition for the non-trait branches.
+ * `'equipment:sprinkler-t2'`, ownership ids like `'ownership:corporation'`,
+ * etc.) are NOT extracted here — by design. The equipment/business gating is a
+ * PURCHASE-TIME check: `EquipmentDefinition` / `BusinessTypeDefinition` declare
+ * an optional `requiredResearch` field, + the `purchase-equipment` /
+ * `purchase-business` handlers call `requireResearchUnlocked` (Q7.2 / R-P9-3,
+ * 2026-12-02 — DONE). The `effects.unlocks` list on a research node is the
+ * reverse mapping (which content a node unlocks) for UI display; the
+ * `unlock-research` event carries the node id.
  *
  * Pure: reads only the definition.
  */
@@ -229,6 +233,27 @@ export function isResearchUnlocked(state: GameState, nodeId: string): boolean {
   return state.progression.research.nodes.some(
     (n) => n.id === nodeId && n.unlocked,
   );
+}
+
+/**
+ * Gate helper for content with a `requiredResearch` field (Q7.2 / R-P9-3 —
+ * GDD §11.2 tech-tree gates content). If `requiredResearch` is undefined, the
+ * content has no research gate (always allowed — backward-compatible: every
+ * pre-Q7.2 content definition has no field, so existing tests + saves are
+ * unaffected). If set, throws `ResearchNotUnlockedError` unless the node is
+ * unlocked on this save. Used by the `purchase-equipment` +
+ * `purchase-business` handlers. Mirrors the `requireSupportedAction` content-
+ * gate pattern. Pure read (throws on failure).
+ */
+export function requireResearchUnlocked(
+  state: GameState,
+  requiredResearch: string | undefined,
+  contextId: string,
+): void {
+  if (requiredResearch === undefined) return;
+  if (!isResearchUnlocked(state, requiredResearch)) {
+    throw new ResearchNotUnlockedError(requiredResearch, contextId);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -367,10 +392,10 @@ export function unlockResearchNode(
   // to `genetics.availableTraits` so the lineage can acquire them via
   // `activate-trait` (GDD §11.2 — genetic legacy unlocks genetic
   // modifications). Non-trait unlocks (equipment ids, ownership-structure
-  // ids, etc.) are NOT routed here — their wiring into the equipment /
-  // business systems is a future task (R-P9-3). The unlock-research event
-  // already carries the node id; downstream systems read `effects.unlocks`
-  // from the content definition for the non-trait branches.
+  // ids, etc.) are NOT routed here — by design. The equipment/business gating
+  // is a PURCHASE-TIME check via `requireResearchUnlocked` (Q7.2 / R-P9-3,
+  // 2026-12-02 — DONE), not a trait-acquisition. The unlock-research event
+  // carries the node id; `effects.unlocks` is the reverse mapping for UI.
   const traitUnlocks = extractTraitUnlocks(definition);
   const availableTraitsAfter =
     traitUnlocks.length === 0

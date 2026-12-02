@@ -53,6 +53,7 @@ import {
   isRequestProcessed,
   parseAmount,
 } from '../economy/ledger.js';
+import { requireResearchUnlocked } from '../progression/research.js';
 import {
   UnknownAutomationError,
   UnknownEquipmentError,
@@ -345,6 +346,13 @@ export const purchaseEquipmentHandler: ActionListener<PurchaseEquipmentAction> =
   if (!definition) {
     throw new UnknownEquipmentError(equipmentId);
   }
+
+  // Q7.2 / R-P9-3: research gate — if the equipment declares
+  // `requiredResearch`, the node must be unlocked on this save before it can be
+  // purchased (GDD §11.2 tech-tree gates content). Throws
+  // `ResearchNotUnlockedError` if gated + not unlocked. No-op if the equipment
+  // has no `requiredResearch` (backward-compatible — pre-Q7.2 content).
+  requireResearchUnlocked(state, definition.requiredResearch, equipmentId);
 
   const requestId = derivePurchaseRequestId(state, equipmentId, targetId);
 

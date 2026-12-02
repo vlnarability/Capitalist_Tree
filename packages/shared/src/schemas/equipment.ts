@@ -134,5 +134,10 @@ export const equipmentDefinitionSchema = z.object({
   supportedPolicies: z.array(equipmentSupportedPolicySchema),
   /** Optional unlock gate (tree maturity / player level). */
   unlockRequirements: equipmentUnlockRequirementsSchema,
+  /** Optional research gate — the node id (`research:*`) that must be unlocked
+   *  before this equipment can be purchased (Q7.2 / R-P9-3 — GDD §11.2 tech-tree
+   *  gates content). Undefined = no gate (always allowed, backward-compatible).
+   *  Enforced by `requireResearchUnlocked` in the `purchase-equipment` handler. */
+  requiredResearch: z.string().min(1).optional(),
 });
 export type EquipmentDefinition = z.infer<typeof equipmentDefinitionSchema>;

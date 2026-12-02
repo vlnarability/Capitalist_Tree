@@ -50,7 +50,7 @@ import {
   isRequestProcessed,
   parseAmount,
 } from '../src/economy/index.js';
-import { SPRINKLER_T1 } from '@capitalist-tree/content';
+import { SPRINKLER_T1, SPRINKLER_T2, ADVANCED_IRRIGATION } from '@capitalist-tree/content';
 import {
   type GameState,
   type GameConfig,
@@ -64,6 +64,7 @@ import {
   OriginalTreeNotTransferableError,
 } from '@capitalist-tree/shared';
 import { Rng } from '../src/rng.js';
+import { unlockResearchNode, ResearchNotUnlockedError } from '../src/progression/index.js';
 
 // ---------- helpers ----------
 
@@ -550,6 +551,51 @@ describe('purchaseEquipmentHandler', () => {
         payload: { equipmentId: 'equipment:does-not-exist', targetId: 'original' },
       }),
     ).toThrow(UnknownEquipmentError);
+  });
+
+  it('Q7.2: throws ResearchNotUnlockedError when purchasing gated equipment without the research', () => {
+    // SPRINKLER_T2 (tier-2 drip line) is gated on research:advanced-irrigation.
+    // Fresh state has no research unlocked → the gate throws before any money
+    // moves (the check runs after getEquipmentById, before the transfer).
+    const state = freshState();
+    const balanceBefore = getBalance(state, PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID);
+    expect(() =>
+      purchaseEquipmentHandler(state, {
+        type: 'purchase-equipment',
+        payload: { equipmentId: SPRINKLER_T2.id, targetId: 'original' },
+      }),
+    ).toThrow(ResearchNotUnlockedError);
+    // No money moved (the gate threw before the transfer).
+    expect(getBalance(state, PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID)).toBe(balanceBefore);
+  });
+
+  it('Q7.2: gated equipment is purchasable after the research is unlocked', () => {
+    // Give the player enough genetic-legacy points to unlock
+    // advanced-irrigation (cost 12), unlock it, then purchase SPRINKLER_T2.
+    let state = freshState();
+    state = {
+      ...state,
+      progression: {
+        ...state.progression,
+        prestige: {
+          ...state.progression.prestige,
+          geneticLegacyPoints: '100',
+        },
+      },
+    };
+    state = unlockResearchNode(state, ADVANCED_IRRIGATION.id, 100).state;
+    // The gate now passes — the purchase succeeds (money moves, automation added).
+    const balanceBefore = getBalance(state, PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID);
+    const automationBefore = state.automation.length;
+    const result = purchaseEquipmentHandler(state, {
+      type: 'purchase-equipment',
+      payload: { equipmentId: SPRINKLER_T2.id, targetId: 'original' },
+    });
+    const cost = parseAmount(SPRINKLER_T2.cost, 'cost');
+    expect(balanceBefore - getBalance(result.state, PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID)).toBe(cost);
+    expect(result.state.automation.length).toBe(automationBefore + 1);
+    expect(result.state.automation[result.state.automation.length - 1]!.type).toBe(SPRINKLER_T2.id);
+    assertConservation(result.state, 'gated equipment purchase preserves conservation');
   });
 
   it('idempotency: a replayed purchase (requestId already processed) → no double-charge', () => {

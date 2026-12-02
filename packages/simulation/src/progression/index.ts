@@ -5,15 +5,17 @@
  * All progression logic lives here:
  *   - `errors.ts`:       typed errors thrown by the progression action
  *     handlers (UnknownResearchNodeError / ResearchPrerequisitesNotMetError /
- *     InsufficientGeneticLegacyError / UnknownTraitError /
+ *     InsufficientGeneticLegacyError / InsufficientSeedsError /
+ *     ResearchNotUnlockedError / UnknownTraitError /
  *     TraitNotAcquiredError / GenerationTooEarlyError). Mirrors the
  *     business/automation/economy error pattern — runtime-only signals, NOT
  *     part of the saved GameState.
  *   - `research.ts`:     pure helpers for research-node unlocking
  *     (`unlockResearchNode`, `getUnlockedResearch`, `isResearchUnlocked`,
- *     `ensureResearchNodeRecord`, `effectiveResearchCost`,
- *     `researchNodeTier`). The `unlock-research` action handler delegates
- *     here.
+ *     `requireResearchUnlocked` [Q7.2 content gate], `ensureResearchNodeRecord`,
+ *     `effectiveResearchCost`, `researchNodeTier`). The `unlock-research`
+ *     action handler delegates here; `requireResearchUnlocked` is called by
+ *     the `purchase-equipment` / `purchase-business` handlers (Q7.2 / R-P9-3).
  *   - `achievements.ts`: pure helpers for achievement evaluation
  *     (`checkAchievements`, `seedTrackedAchievements`,
  *     `shouldCheckAchievements`, `evaluateAchievementProgress`). The

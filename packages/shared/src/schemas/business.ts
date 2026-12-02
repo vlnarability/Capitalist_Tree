@@ -165,6 +165,12 @@ export const businessTypeDefinitionSchema = z.object({
   marketParticipation: z.array(z.string().min(1)),
   /** GameAction `type` strings this business type supports. */
   supportedActions: z.array(businessSupportedActionSchema),
+  /** Optional research gate — the node id (`research:*`) that must be unlocked
+   *  before this business type can be purchased (Q7.2 / R-P9-3 — GDD §11.2
+   *  tech-tree gates content). Undefined = no gate (always allowed, backward-
+   *  compatible). Enforced by `requireResearchUnlocked` in the
+   *  `purchase-business` handler. */
+  requiredResearch: z.string().min(1).optional(),
 });
 export type BusinessTypeDefinition = z.infer<typeof businessTypeDefinitionSchema>;
 

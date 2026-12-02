@@ -64,6 +64,7 @@ export const HARVESTER_T2: EquipmentDefinition = {
   supportedActions: ['harvest-leaves'],
   supportedPolicies: ['threshold', 'event', 'schedule'],
   unlockRequirements: { minTreeMaturity: 0.3 },
+  requiredResearch: 'research:autonomous-harvesting',
 };
 
 export const HARVESTER_T3: EquipmentDefinition = {

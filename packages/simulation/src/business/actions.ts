@@ -81,6 +81,7 @@ import {
   registerAccount,
   isRequestProcessed,
 } from '../economy/ledger.js';
+import { requireResearchUnlocked } from '../progression/research.js';
 import { operateBusiness } from './production.js';
 import { sumLiabilities, parseBusinessAmount } from './accounting.js';
 import {
@@ -260,6 +261,12 @@ export const purchaseBusinessHandler: ActionListener<PurchaseBusinessAction> = (
   const definition = requireBusinessType(businessTypeId);
   // Content gate (the type lists its supported actions).
   requireSupportedAction(definition, 'purchase-business', businessTypeId);
+  // Q7.2 / R-P9-3: research gate — if the business type declares
+  // `requiredResearch`, the node must be unlocked on this save before it can be
+  // purchased (GDD §11.2 tech-tree gates content). Throws
+  // `ResearchNotUnlockedError` if gated + not unlocked. No-op if the type has
+  // no `requiredResearch` (backward-compatible — pre-Q7.2 content).
+  requireResearchUnlocked(state, definition.requiredResearch, businessTypeId);
 
   const businessId = deriveBusinessId(state, businessTypeId);
   const saveId = state.metadata.saveId;
