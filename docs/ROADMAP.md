@@ -823,6 +823,26 @@ B/C/D/E is depth/polish/implementation, not gating.
 
 ## Changelog
 
+- 2026-12-03 — **aesthetic tier distinctness** (Brutalist + Floral vs Neutral).
+  The score-driven palette/radius/font vars interpolate smoothly, but the two
+  end-tiers read as only mildly-different Neutral — same button silhouette,
+  border weight, + heading typography. Added discrete `[data-aesthetic-tier]`
+  structural CSS layers in globals.css ON TOP of the interpolated color:
+  Brutalist = concrete-grey bg + hard exposed-joint grid, uppercase tracked
+  mono headings, stamped offset-shadow square buttons (2px ink border, solid
+  3px offset that collapses to 0 on `:active` + translates the button — the
+  "stamped plate" press), 2px ink inputs; Floral = warm parchment + pressed-
+  leaf botanical stains, italic serif headings, soft pill buttons (9999px
+  radius + diffuse shadow + italic Georgia label), soft-radius inputs.
+  Brutalist font stack upgraded from Courier to a geometric-mono stack
+  (ui-monospace / Cascadia Code / Source Code Pro / Menlo / Consolas → Courier
+  fallback). Neutral is UNCHANGED (no `[data-aesthetic-tier="neutral"]` rule;
+  SSR/no-attribute → neutral `:root` defaults). `.rounded-full` / `.rounded-none`
+  (pips, avatars, progress rings) are excluded from the silhouette override.
+  Verified via headless-Chromium computed-style extraction: brutalist button
+  radius 0 / shadow `3px 3px 0` / uppercase; floral button radius 9999px /
+  shadow soft diffuse / italic; neutral button radius 1px / shadow none.
+  Aesthetic/settings 84 ✓, common/dashboard 112 ✓.
 - 2026-12-03 — **W92 (Q4.1)** environment/background skins — the first half of
   the Tier 2 cosmetic line. New `EnvironmentSkin` descriptor + 6-skin registry
   (Classic default + Golden Hour / Twilight mood overrides + Misty Mountains /

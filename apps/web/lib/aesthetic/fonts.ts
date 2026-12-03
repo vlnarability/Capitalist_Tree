@@ -15,8 +15,13 @@
 export type FontTier = 'brutalist' | 'neutral' | 'floral';
 
 export const FONT_STACKS: Record<FontTier, string> = {
-  /** Brutalist (score 0–3): industrial monospace — the "extractive ledger" readout. */
-  brutalist: '"Courier New", Courier, monospace',
+  /** Brutalist (score 0–3): geometric monospace — the "extractive ledger" /
+   *  industrial control-panel readout. Prefers geometric monos (Cascadia /
+   *  Source Code Pro / Menlo / Consolas) over Courier's typewriter look —
+   *  sharper + more brutalist where available, with Courier as the universal
+   *  fallback. `ui-monospace` first so each OS's native mono leads. */
+  brutalist:
+    'ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Consolas, "Courier New", Courier, monospace',
   /** Neutral (score 4–6): clean system sans — the balanced operating state. */
   neutral:
     'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',

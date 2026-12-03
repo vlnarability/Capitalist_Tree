@@ -86,6 +86,133 @@ body {
   background-attachment: fixed;
 }
 
+/*
+ * Tier-specific structural identity (distinctness from Neutral).
+ *
+ * The score-driven palette / radius / font VARS (above) interpolate smoothly
+ * across the sustainability score, but Brutalist + Floral ended up reading as
+ * only mildly-different Neutral — same button silhouette, border weight, +
+ * heading typography. These DISCRETE overrides key off `data-aesthetic-tier`
+ * (stamped on <html> by useAestheticTheme) to give each end-tier a distinct
+ * STRUCTURAL identity ON TOP of the interpolated color: button shape, border
+ * weight, heading typography, + body texture. Neutral (the `:root` defaults,
+ * no attribute during SSR / score 4–6) is UNCHANGED — only the brutalist +
+ * floral tiers get these layers.
+ *
+ * Specificity: `[data-aesthetic-tier="X"] <el>` (attribute + element) beats a
+ * single Tailwind utility class, so these override component-level `rounded-sm`
+ * / `border` cleanly. The Tailwind tone classes (border-ink, bg-leaf/20, etc.)
+ * still own the COLOR — only shape / border-width / shadow / transform /
+ * text-style shift here, so semantic tones are preserved.
+ *
+ * `:not(.rounded-full):not(.rounded-none)` excludes pips / avatars / progress
+ * rings (which must stay circular) + explicitly-square elements from the
+ * silhouette override.
+ */
+
+/* ---- Brutalist: raw industrial concrete + stamped steel. Sharp, hard,
+ * monospaced, uppercase, offset-shadow. --------------------------------- */
+[data-aesthetic-tier="brutalist"] body {
+  /* Concrete-grey base (colder/harsher than the cream interpolation) + a hard
+   * exposed-joint grid (concrete tiles) replacing the soft paper stains. The
+   * grid reads as raw structure — the industrial aesthetic. */
+  background-color: #aeaeb1;
+  background-image:
+    linear-gradient(rgba(var(--ct-ink) / 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--ct-ink) / 0.05) 1px, transparent 1px),
+    radial-gradient(circle at 30% 18%, rgba(var(--ct-ink) / 0.05) 0, transparent 55%);
+  background-size: 30px 30px, 30px 30px, 100% 100%;
+  background-attachment: fixed;
+}
+[data-aesthetic-tier="brutalist"] h1,
+[data-aesthetic-tier="brutalist"] h2,
+[data-aesthetic-tier="brutalist"] h3,
+[data-aesthetic-tier="brutalist"] h4 {
+  /* Stenciled industrial label — uppercase + tracked + heavy. */
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 700;
+}
+/* Stamped brutalist buttons: hard 2px ink border, sharp corners, solid offset
+ * shadow that collapses on press (the "stamped plate" press). */
+[data-aesthetic-tier="brutalist"] button:not(.rounded-full):not(.rounded-none),
+[data-aesthetic-tier="brutalist"] [role="button"]:not(.rounded-full):not(.rounded-none) {
+  border-width: 2px;
+  border-style: solid;
+  border-radius: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+  box-shadow: 3px 3px 0 0 rgb(var(--ct-ink));
+  transition:
+    box-shadow 80ms ease,
+    transform 80ms ease,
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+[data-aesthetic-tier="brutalist"] button:not(.rounded-full):not(.rounded-none):hover,
+[data-aesthetic-tier="brutalist"] [role="button"]:not(.rounded-full):not(.rounded-none):hover {
+  box-shadow: 4px 4px 0 0 rgb(var(--ct-ink));
+}
+[data-aesthetic-tier="brutalist"] button:not(.rounded-full):not(.rounded-none):active,
+[data-aesthetic-tier="brutalist"] [role="button"]:not(.rounded-full):not(.rounded-none):active {
+  box-shadow: 0 0 0 0 rgb(var(--ct-ink));
+  transform: translate(3px, 3px);
+}
+[data-aesthetic-tier="brutalist"] input,
+[data-aesthetic-tier="brutalist"] select,
+[data-aesthetic-tier="brutalist"] textarea {
+  border-width: 2px;
+  border-style: solid;
+  border-radius: 0;
+}
+
+/* ---- Floral: arborist's field notebook digitized. Warm aged parchment,
+ * pressed-leaf botanical stains, italic serif headings, soft organic pill
+ * buttons. -------------------------------------------------------------- */
+[data-aesthetic-tier="floral"] body {
+  /* Warm parchment base (the var already warms at floral) + soft pressed-leaf
+   * stains (leaf-tinted radials at the corners, like leaves pressed into a
+   * notebook) + the faint horizontal ledger rules (notebook lines). */
+  background-image:
+    radial-gradient(circle at 12% 88%, rgba(var(--ct-leaf) / 0.1) 0, transparent 45%),
+    radial-gradient(circle at 88% 12%, rgba(var(--ct-leaf-2) / 0.08) 0, transparent 40%),
+    radial-gradient(circle at 18% 28%, rgba(var(--ct-ink) / 0.04) 0, transparent 55%),
+    repeating-linear-gradient(0deg, transparent 0 27px, rgba(var(--ct-ink) / 0.022) 27px 28px);
+  background-attachment: fixed;
+}
+[data-aesthetic-tier="floral"] h1,
+[data-aesthetic-tier="floral"] h2,
+[data-aesthetic-tier="floral"] h3,
+[data-aesthetic-tier="floral"] h4 {
+  /* Handwritten notebook title — italic serif, slightly lighter weight. */
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+}
+/* Soft organic pill buttons: pill radius, diffuse shadow, italic serif label.
+ * The botanical leaf-tone border comes from the Tailwind tone classes; the
+ * pill silhouette + soft shadow are the floral signature. */
+[data-aesthetic-tier="floral"] button:not(.rounded-full):not(.rounded-none),
+[data-aesthetic-tier="floral"] [role="button"]:not(.rounded-full):not(.rounded-none) {
+  border-radius: 9999px;
+  font-style: italic;
+  box-shadow: 0 2px 6px -2px rgba(var(--ct-ink) / 0.28);
+  transition:
+    box-shadow 120ms ease,
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+[data-aesthetic-tier="floral"] button:not(.rounded-full):not(.rounded-none):hover,
+[data-aesthetic-tier="floral"] [role="button"]:not(.rounded-full):not(.rounded-none):hover {
+  box-shadow: 0 3px 10px -2px rgba(var(--ct-ink) / 0.34);
+}
+[data-aesthetic-tier="floral"] input,
+[data-aesthetic-tier="floral"] select,
+[data-aesthetic-tier="floral"] textarea {
+  border-radius: 0.375rem;
+}
+
 @layer utilities {
   /* small-caps label — the field-journal signature for stat labels + panel
      titles. Tailwind has no built-in small-caps utility, so define one. */
