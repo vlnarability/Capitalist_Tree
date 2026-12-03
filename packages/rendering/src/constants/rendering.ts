@@ -128,6 +128,108 @@ export const PROVISIONAL_RENDER_CO2_HAZE_SATURATION_PPM = 600;
 export const PROVISIONAL_RENDER_CO2_HAZE_FLOOR_PPM = 410;
 
 // ============================================================================
+// Sun disk (Q5.2 — visible sustainability feedback).
+// @provisional: the sun is a cosmetic celestial marker that arcs across the sky
+// with `timeOfDay` (rises at dawn 0.25, peaks at noon 0.5, sets at dusk 0.75,
+// absent at night). Its opacity + tint respond to `pollutionLevel` so the
+// player can read atmospheric degradation at a glance — a clean sky shows a
+// bright pale-yellow sun, a polluted sky shows a dim orange-red sun (haze
+// obscures + reddens it, mirroring real-world smog sunsets).
+// ============================================================================
+
+// PROVISIONAL (GDD §4.1 day/night — sun disk radius, Q5.2)
+//
+// Sun disk radius in backing-store px. 18 px on a 600×480 canvas reads as a
+// clearly visible celestial body without dominating the scene.
+export const PROVISIONAL_RENDER_SUN_RADIUS_PX = 18;
+
+// PROVISIONAL (GDD §4.1 day/night — sun disk clean color, Q5.2)
+//
+// Hex fill for the sun when pollutionLevel = 0. Warm pale yellow.
+export const PROVISIONAL_RENDER_SUN_CLEAN_COLOR = '#fff2b0';
+
+// PROVISIONAL (GDD §4.1 day/night — sun disk polluted color, Q5.2)
+//
+// Hex fill for the sun when pollutionLevel = 1.0. Dim orange-red — the haze
+// scatters shorter wavelengths, leaving the long-wavelength red. The renderer
+// lerps clean → polluted linearly with pollutionLevel.
+export const PROVISIONAL_RENDER_SUN_POLLUTED_COLOR = '#d05a2a';
+
+// PROVISIONAL (GDD §4.1 day/night — sun disk pollution dimming, Q5.2)
+//
+// Minimum opacity the sun drops to at full pollution (1.0). 0.35 = still
+// faintly visible through the smog but noticeably dimmed. At pollution 0 the
+// sun is fully opaque (1.0); lerped linearly between.
+export const PROVISIONAL_RENDER_SUN_POLLUTION_MIN_OPACITY = 0.35;
+
+// PROVISIONAL (GDD §4.1 day/night — sun arc geometry, Q5.2)
+//
+// Fraction of the canvas height at which the sun's vertical peak (noon) sits.
+// 0.12 = the noon sun floats in the top ~12% of the sky (well above the
+// canopy). The horizon (rise/set) sits at GROUND_HEIGHT_FRACTION from the
+// bottom; the renderer interpolates a parabola between rise → peak → set.
+export const PROVISIONAL_RENDER_SUN_APEX_Y_FRACTION = 0.12;
+
+// ============================================================================
+// Smokestacks / industrial skyline (Q5.2 — visible sustainability feedback).
+// @provisional: a back-layer industrial silhouette drawn behind the tree whose
+// count + height + opacity scale with `pollutionLevel`. At pollution 0 no
+// stacks are drawn (a pristine horizon); as pollution rises, stacks emerge +
+// emit drifting smoke plumes (animated via the renderer's time accumulator).
+// This is the most direct sustainability read in the scene — the player sees
+// their emissions literally build a smog-belching skyline behind their tree.
+// ============================================================================
+
+// PROVISIONAL (GDD §13.4 surrounding environment — smokestack max count, Q5.2)
+//
+// Maximum number of smokestacks drawn at full pollution (1.0). 4 stacks frame
+// the tree without crowding the canopy. At low pollution only 1–2 short stacks
+// appear; the count rounds up as pollution crosses each quarter threshold.
+export const PROVISIONAL_RENDER_SMOKESTACK_MAX_COUNT = 4;
+
+// PROVISIONAL (GDD §13.4 — smokestack silhouette color, Q5.2)
+//
+// Hex fill for the smokestack structures + their plumes. Dark desaturated
+// grey-brown — reads as industrial concrete against any sky phase.
+export const PROVISIONAL_RENDER_SMOKESTACK_COLOR = '#3a3530';
+
+// PROVISIONAL (GDD §13.4 — smokestack max height, Q5.2)
+//
+// Max smokestack height as a fraction of the canvas height (drawn upward from
+// the ground line). 0.32 = at full pollution the tallest stack reaches ~32% of
+// the canvas (≈154 px on a 480 px canvas), sitting behind the tree's lower
+// canopy without overlapping the apex. Scales linearly with pollutionLevel.
+export const PROVISIONAL_RENDER_SMOKESTACK_MAX_HEIGHT_FRACTION = 0.32;
+
+// PROVISIONAL (GDD §13.4 — smokestack max opacity, Q5.2)
+//
+// Opacity of the stack silhouettes at full pollution. 0.85 = clearly visible
+// but still reads as a back layer (the tree in front stays the focal point).
+// Scales linearly with pollutionLevel; below the visibility threshold
+// (SMOKESTACK_MIN_POLLUTION) no stacks are drawn at all.
+export const PROVISIONAL_RENDER_SMOKESTACK_MAX_OPACITY = 0.85;
+
+// PROVISIONAL (GDD §13.4 — smokestack visibility threshold, Q5.2)
+//
+// Pollution level below which no smokestacks are drawn. 0.08 = a pristine sky
+// (or very light emissions) shows a clean horizon; stacks only emerge once the
+// player's emissions meaningfully register. Avoids a faint phantom skyline at
+// near-zero pollution.
+export const PROVISIONAL_RENDER_SMOKESTACK_MIN_POLLUTION = 0.08;
+
+// PROVISIONAL (GDD §13.4 — smokestack plume radius, Q5.2)
+//
+// Radius (backing-store px) of each smoke puff emitted from a stack top. 6 px
+// puffs read as visible smoke without becoming blobby.
+export const PROVISIONAL_RENDER_SMOKESTACK_PLUME_RADIUS_PX = 6;
+
+// PROVISIONAL (GDD §13.4 — smokestack plume count per stack, Q5.2)
+//
+// Number of drifting puffs maintained per active stack. 3 puffs per stack give
+// a continuous plume trail; the pool is fixed-size (no per-frame alloc).
+export const PROVISIONAL_RENDER_SMOKESTACK_PLUMES_PER_STACK = 3;
+
+// ============================================================================
 // Weather overlay opacities (GDD §4.3 weather, GDD §13.4 surroundings).
 // @provisional: weather overlay tuning is a GDD §14 cosmetic item.
 // ============================================================================

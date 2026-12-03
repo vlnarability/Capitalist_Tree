@@ -660,13 +660,18 @@ describe('CanvasTreeRenderer — mock context snapshot', () => {
       baseTree({ alive: false, stress: 1, health: 0 }),
       { season: 'winter' },
     );
-    r.render(deadTree, summerMiddayEnv(), 16);
+    // Render at midnight (timeOfDay 0) so the Q5.2 sun disk (drawn only in the
+    // dawn–dusk day window) doesn't add an arc — the assertion below expects
+    // zero arcs (no damage markers on a stump). The stump's lack of leaves +
+    // damage is independent of time-of-day.
+    const midnightEnv = buildEnvironmentRenderData(baseWorld(), baseClock({ timeOfDay: 0.0 }));
+    r.render(deadTree, midnightEnv, 16);
     const calls = canvas._mockContext.calls;
     const summary = summariseCalls(calls);
 
     // Stump should have one beginPath + moveTo + lineTo + stroke (no leaves).
     expect(summary['ellipse'] ?? 0).toBe(0); // no leaves
-    expect(summary['arc'] ?? 0).toBe(0); // no damage markers on stump
+    expect(summary['arc'] ?? 0).toBe(0); // no damage markers on stump (and no sun at midnight)
     expect(summary['beginPath'] ?? 0).toBeGreaterThan(0); // sky gradient doesn't use beginPath; stump stroke does
     expect(summary['stroke'] ?? 0).toBeGreaterThan(0); // stump outline
 
@@ -824,6 +829,274 @@ describe('CanvasTreeRenderer — mock context snapshot', () => {
     // char in {b..f}.
     const goldishCount = fillStyles.filter((h) => /^#[b-fB-F][0-9a-fA-F]{5}$/.test(h)).length;
     expect(goldishCount).toBeGreaterThan(0);
+    r.dispose();
+  });
+});
+
+// ----------------------------------------------------------------------------
+// 5b. Sun disk + smokestacks (Q5.2 — visible sustainability feedback).
+//
+// The sun is a celestial disk arcing across the sky with timeOfDay (drawn only
+// in the dawn–dusk day window) whose tint + opacity respond to pollutionLevel.
+// Smokestacks are a back-layer industrial silhouette whose count + height +
+// opacity scale with pollutionLevel (absent below the visibility threshold).
+// Plume positions are a pure function of _timeAccumMs (no Math.random) so the
+// drift is deterministic + test-stable.
+//
+// These tests assert the call-shape contract (arcs for the sun/plumes,
+// fillRects for the stack bodies, fillStyle = the smokestack color when
+// stacks are drawn) rather than exact pixels — the mock context records ops,
+// not a raster. A healthy tree (no damage) + sunny weather is used throughout
+// so the only arcs are the sun + (when polluted) smokestack plumes.
+// ----------------------------------------------------------------------------
+
+describe('CanvasTreeRenderer — Q5.2 sun disk + smokestacks', () => {
+  /** Find the first `arc` op in the call list, or undefined. */
+  function firstArc(calls: readonly RecordedCall[]): RecordedCall | undefined {
+    return calls.find((c) => c.op === 'arc');
+  }
+
+  /** Find the set:globalAlpha value immediately preceding a given call index. */
+  function globalAlphaBefore(calls: readonly RecordedCall[], idx: number): number | undefined {
+    for (let i = idx - 1; i >= 0; i--) {
+      const c = calls[i]!;
+      if (c.op === 'set:globalAlpha' && typeof c.args[0] === 'number') return c.args[0];
+      if (c.op === 'save' || c.op === 'restore') break;
+    }
+    return undefined;
+  }
+
+  it('draws the sun disk at noon (an arc call appears)', () => {
+    const canvas = createMockCanvas(600, 480);
+    const r = new CanvasTreeRenderer({ canvas });
+    // summerMiddayEnv: timeOfDay 0.5, pollution 0, sunny. Healthy tree (no
+    // damage) → the only arc is the sun.
+    r.render(matureSummerTree(), summerMiddayEnv(), 16);
+    const calls = canvas._mockContext.calls;
+    const sunArc = firstArc(calls);
+    expect(sunArc).toBeDefined();
+    // arc args: (cx, cy, radius, startAngle, endAngle). Radius = SUN_RADIUS_PX (18).
+    expect(sunArc!.args[2]).toBe(18);
+    r.dispose();
+  });
+
+  it('does NOT draw the sun at midnight (no arc for a healthy tree)', () => {
+    const canvas = createMockCanvas(600, 480);
+    const r = new CanvasTreeRenderer({ canvas });
+    const midnightEnv = buildEnvironmentRenderData(baseWorld(), baseClock({ timeOfDay: 0.0 }));
+    r.render(matureSummerTree(), midnightEnv, 16);
+    const calls = canvas._mockContext.calls;
+    // Healthy tree (no damage) + midnight (no sun) + pollution 0 (no plumes)
+    // → zero arcs.
+    expect(firstArc(calls)).toBeUndefined();
+    r.dispose();
+  });
+
+  it('arcs the sun across the sky: dawn x < noon x < dusk x', () => {
+    // A fresh canvas + renderer per time-of-day: the mock context accumulates
+    // calls across renders on the same renderer, so reusing one would make
+    // firstArc() return the earliest sun (dawn) for all three lookups.
+    const dawnEnv = buildEnvironmentRenderData(baseWorld(), baseClock({ timeOfDay: 0.25 }));
+    const noonEnv = buildEnvironmentRenderData(baseWorld(), baseClock({ timeOfDay: 0.5 }));
+    const duskEnv = buildEnvironmentRenderData(baseWorld(), baseClock({ timeOfDay: 0.75 }));
+
+    function sunXFor(env: EnvironmentRenderData): number {
+      const canvas = createMockCanvas(600, 480);
+      const r = new CanvasTreeRenderer({ canvas });
+      r.render(matureSummerTree(), env, 16);
+      const x = firstArc(canvas._mockContext.calls)!.args[0] as number;
+      r.dispose();
+      return x;
+    }
+
+    const dawnX = sunXFor(dawnEnv);
+    const noonX = sunXFor(noonEnv);
+    const duskX = sunXFor(duskEnv);
+
+    expect(dawnX).toBeLessThan(noonX);
+    expect(noonX).toBeLessThan(duskX);
+  });
+
+  it('dims the sun (lower globalAlpha) under high pollution', () => {
+    // Fresh canvas + renderer per scenario (mock calls accumulate otherwise).
+    const pollutedEnv = buildEnvironmentRenderData(
+      baseWorld({
+        environment: {
+          ...baseWorld().environment,
+          atmosphere: {
+            ...baseWorld().environment.atmosphere,
+            co2Concentration: 800,
+            emissions: 50,
+          },
+        },
+      }),
+      baseClock({ season: 'summer', timeOfDay: 0.5 }),
+    );
+    expect(pollutedEnv.pollutionLevel).toBeGreaterThan(0.5);
+
+    // Clean noon (pollution 0): sun opacity = 1.0.
+    const cleanCanvas = createMockCanvas(600, 480);
+    const cleanR = new CanvasTreeRenderer({ canvas: cleanCanvas });
+    cleanR.render(matureSummerTree(), summerMiddayEnv(), 16);
+    const cleanCalls = cleanCanvas._mockContext.calls;
+    const cleanArcIdx = cleanCalls.findIndex((c) => c.op === 'arc');
+    const cleanAlpha = globalAlphaBefore(cleanCalls, cleanArcIdx);
+    expect(cleanAlpha).toBeCloseTo(1.0, 2);
+    cleanR.dispose();
+
+    // Polluted noon: sun opacity drops toward SUN_POLLUTION_MIN_OPACITY (0.35).
+    const pollutedCanvas = createMockCanvas(600, 480);
+    const pollutedR = new CanvasTreeRenderer({ canvas: pollutedCanvas });
+    pollutedR.render(matureSummerTree(), pollutedEnv, 16);
+    const pollutedCalls = pollutedCanvas._mockContext.calls;
+    // The sun is drawn inside _renderSky, BEFORE smokestacks/ground/tree — so
+    // it is the first arc in the call list.
+    const pollutedArcIdx = pollutedCalls.findIndex((c) => c.op === 'arc');
+    const pollutedAlpha = globalAlphaBefore(pollutedCalls, pollutedArcIdx);
+    expect(pollutedAlpha!).toBeLessThan(cleanAlpha!);
+    expect(pollutedAlpha!).toBeGreaterThanOrEqual(0.35);
+    pollutedR.dispose();
+  });
+
+  it('does NOT draw smokestacks at pollution 0 (no smokestack color fill)', () => {
+    const canvas = createMockCanvas(600, 480);
+    const r = new CanvasTreeRenderer({ canvas });
+    r.render(matureSummerTree(), summerMiddayEnv(), 16);
+    const calls = canvas._mockContext.calls;
+    const fillStyles = calls
+      .filter((c) => c.op === 'set:fillStyle')
+      .map((c) => String(c.args[0]));
+    // Smokestack color (#3a3530) must not appear when pollution is 0.
+    expect(fillStyles).not.toContain('#3a3530');
+    r.dispose();
+  });
+
+  it('draws smokestacks at high pollution (smokestack color + stack fillRects)', () => {
+    const canvas = createMockCanvas(600, 480);
+    const r = new CanvasTreeRenderer({ canvas });
+    const pollutedEnv = buildEnvironmentRenderData(
+      baseWorld({
+        environment: {
+          ...baseWorld().environment,
+          atmosphere: {
+            ...baseWorld().environment.atmosphere,
+            co2Concentration: 800,
+            emissions: 50,
+          },
+        },
+      }),
+      baseClock({ season: 'summer', timeOfDay: 0.5 }),
+    );
+    expect(pollutedEnv.pollutionLevel).toBeGreaterThan(0.5);
+    r.render(matureSummerTree(), pollutedEnv, 16);
+    const calls = canvas._mockContext.calls;
+
+    // The smokestack color appears in the set:fillStyle stream.
+    const fillStyles = calls
+      .filter((c) => c.op === 'set:fillStyle')
+      .map((c) => String(c.args[0]));
+    expect(fillStyles).toContain('#3a3530');
+
+    // At least one stack-body fillRect is drawn with the smokestack color set
+    // + globalAlpha < 1 (the stack opacity). We find a fillRect whose
+    // preceding set:fillStyle is #3a3530 + whose preceding set:globalAlpha
+    // (within the same save scope) is < 1.
+    let foundStackRect = false;
+    for (let i = 1; i < calls.length; i++) {
+      const cur = calls[i]!;
+      if (cur.op !== 'fillRect') continue;
+      // Scan back for the nearest set:fillStyle within this save scope.
+      let fillStyle: string | undefined;
+      let stackAlpha: number | undefined;
+      for (let j = i - 1; j >= 0; j--) {
+        const c = calls[j]!;
+        if (c.op === 'set:fillStyle' && fillStyle === undefined) fillStyle = String(c.args[0]);
+        if (c.op === 'set:globalAlpha' && typeof c.args[0] === 'number' && stackAlpha === undefined) {
+          stackAlpha = c.args[0];
+        }
+        if (c.op === 'save' || c.op === 'restore') break;
+      }
+      if (fillStyle === '#3a3530' && stackAlpha !== undefined && stackAlpha < 1) {
+        foundStackRect = true;
+        break;
+      }
+    }
+    expect(foundStackRect).toBe(true);
+    r.dispose();
+  });
+
+  it('emits drifting smoke plumes (arc count rises with pollution; positions shift over time)', () => {
+    const canvas = createMockCanvas(600, 480);
+    const r = new CanvasTreeRenderer({ canvas });
+    const pollutedEnv = buildEnvironmentRenderData(
+      baseWorld({
+        environment: {
+          ...baseWorld().environment,
+          atmosphere: {
+            ...baseWorld().environment.atmosphere,
+            co2Concentration: 800,
+            emissions: 50,
+          },
+        },
+      }),
+      baseClock({ season: 'summer', timeOfDay: 0.5 }),
+    );
+
+    // First frame: plumes at their initial phase. _timeAccumMs = 16.
+    r.render(matureSummerTree(), pollutedEnv, 16);
+    const calls1 = canvas._mockContext.calls;
+    const arcs1 = calls1.filter((c) => c.op === 'arc');
+    // Sun (1) + plumes (up to MAX_COUNT × PLUMES_PER_STACK = 4×3 = 12).
+    expect(arcs1.length).toBeGreaterThan(1); // more than just the sun
+
+    // Capture the second arc's center y (the first arc is the sun; arcs1[1] is
+    // the first smokestack plume).
+    const firstPlumeY = arcs1[1]!.args[1] as number;
+
+    // Clear the recorded calls WITHOUT resetting the renderer — the renderer's
+    // _timeAccumMs persists across renders (it's a private field advanced by
+    // frameTimeMs each call), so the second frame's plumes are at a later
+    // phase. Truncating the calls array lets us read only frame-2 arcs.
+    calls1.length = 0;
+
+    // Advance time significantly + render again: _timeAccumMs = 16 + 1000.
+    r.render(matureSummerTree(), pollutedEnv, 1000);
+    const calls2 = canvas._mockContext.calls;
+    const arcs2 = calls2.filter((c) => c.op === 'arc');
+    const secondPlumeY = arcs2[1]!.args[1] as number;
+
+    // The plume at index 1 should have moved (its phase advanced). Either up
+    // or wrapped — but it should differ from the first frame's position.
+    expect(secondPlumeY).not.toBeCloseTo(firstPlumeY, 1);
+    r.dispose();
+  });
+
+  it('does not throw when rendering the full sustainability range (0 → 1 pollution, all day phases)', () => {
+    const canvas = createMockCanvas(600, 480);
+    const r = new CanvasTreeRenderer({ canvas });
+    const tree = matureSummerTree();
+    const pollutions = [0, 0.1, 0.25, 0.5, 0.75, 1.0];
+    const tods = [0.0, 0.25, 0.35, 0.5, 0.65, 0.75, 0.9];
+    for (const p of pollutions) {
+      for (const tod of tods) {
+        const env = buildEnvironmentRenderData(
+          baseWorld({
+            environment: {
+              ...baseWorld().environment,
+              atmosphere: {
+                ...baseWorld().environment.atmosphere,
+                // co2Floor=410, sat=600 → co2Pollution = clamp((co2-410)/190,0,1).
+                // Solve for a target pollution p by setting co2 high enough.
+                co2Concentration: 410 + p * 190,
+                emissions: p * 100,
+              },
+            },
+          }),
+          baseClock({ season: 'summer', timeOfDay: tod }),
+        );
+        expect(() => r.render(tree, env, 16)).not.toThrow();
+      }
+    }
     r.dispose();
   });
 });

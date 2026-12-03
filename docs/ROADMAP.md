@@ -404,7 +404,8 @@ work. Ordered by dependency/risk.
       see findings below), Q13.2 (auto-dismiss
       non-actionable notifications — **DEFERRED 2026-12-02**, see findings
       below), Q15.1 (Page Visibility sim-pause — preferred race mitigation;
-      BLOCK stays for launch), Q5.2 (smokestacks/sun/haze scene feedback).
+      BLOCK stays for launch), Q5.2 (smokestacks/sun/haze scene feedback —
+      **DONE 2026-12-03**, see findings below).
       **Findings (Q10.1, investigated 2026-12-01):** the `apply-water`
       (`actions/handlers.ts:437`) + `apply-fertilizer` (`:486`) handlers are
       deliberately free — their comments say "P3's EconomySystem will handle the
@@ -731,6 +732,50 @@ work. Ordered by dependency/risk.
       balance-affecting change requiring re-baselining the long-horizon
       report); the opt-in path lets callers opt in per-application without
       that cost.
+      **Findings (Q5.2, DONE 2026-12-03):** built the sun disk + smokestack
+      industrial skyline as two new additive render passes in
+      `packages/rendering/src/canvas-tree-renderer.ts`, driven entirely by
+      existing `EnvironmentRenderData` fields (`timeOfDay`, `pollutionLevel`)
+      — no schema change, no sim change, no `EnvironmentRenderData` shape
+      change. The sun (`_renderSun`, called inside `_renderSky` between the
+      gradient + the cloud overlay so clouds occlude it) arcs across the sky
+      with `timeOfDay`: rises at dawn (0.25), peaks at noon (0.5, apex at 12%
+      of canvas height), sets at dusk (0.75), absent at night. Its fill lerps
+      clean pale-yellow (`#fff2b0`) → polluted orange-red (`#d05a2a`) with
+      `pollutionLevel` + its opacity drops from 1.0 → 0.35 — a smoggy
+      atmosphere literally dims + reddens the sun (mirrors real-world smog
+      sunsets), giving the player an at-a-glance atmospheric-degradation read
+      alongside the existing haze overlay. The smokestacks
+      (`_renderSmokestacks`, called after `_renderSky` but before `_renderGround`
+      so the ground horizon sits in front of the stack bases) are a back-layer
+      industrial silhouette whose count (1 → 4), height (0 → 32% of canvas),
+      and opacity (0 → 0.85) all scale with `pollutionLevel`; below
+      `SMOKESTACK_MIN_POLLUTION` (0.08) no stacks are drawn (a pristine
+      horizon). Each active stack emits `PLUMES_PER_STACK` (3) drifting smoke
+      puffs whose positions are a pure function of `_timeAccumMs` + stack/puff
+      indices — deterministic, no `Math.random` (keeps the render path
+      test-stable + consistent with the particle-pool determinism rule).
+      Stacks flank the tree (a 20%-width centre gap keeps the trunk unobscured).
+      The existing `_renderPollutionHaze` (the "haze" of Q5.2) is unchanged —
+      it already covered the full-scene smog wash; the new sun + smokestacks
+      add the two missing celestial + industrial readouts. 12 new
+      `@provisional` constants in `constants/rendering.ts` (sun: radius, clean
+      + polluted colors, min opacity, apex-Y fraction; smokestacks: max count,
+      color, max height + opacity, min-pollution threshold, plume radius +
+      per-stack count) — all visual-tuning knobs, promotable to `decided.ts`
+      after playtest. Purely additive to the production Canvas renderer; the
+      headless + SVG + WebGL backends are untouched (headless is a no-op
+      snapshotter; SVG/WebGL are deferred W64/W65 stubs). One existing test
+      adjusted: the "dead stump draws no arcs" snapshot test was rendering at
+      noon (where the new sun adds an arc) — switched its env to midnight
+      (timeOfDay 0, no sun) so the `arc === 0` assertion stays meaningful;
+      the test's intent (stump = no leaves + no damage markers) is
+      time-of-day-independent. 8 new Q5.2 tests (sun drawn at noon / absent at
+      midnight / arcs dawn<noon<dusk / dims under pollution; smokestacks
+      absent at pollution 0 / present at high pollution / plumes drift over
+      time / no-throw across the full 0→1 pollution × day-phase range).
+      rendering typecheck ✓; rendering suite 176/176 ✓ (was 168); web
+      tree/dashboard/common suite 121/121 ✓.
 - [ ] **W92** Tier 2 cosmetic line — environment/background skins (Q4.1:
       time-of-day moods + biome backdrops), then tree skins. Reuses the W67
       catalog infra. Deferred Phase 4 cosmetics stay gated on commercial release

@@ -1181,7 +1181,7 @@ description; build if not); Q13.2 (add auto-dismiss for non-actionable
 notifications); Q15.1 (build the Page Visibility sim-pause proactively — the
 preferred race mitigation regardless of WARN/BLOCK; BLOCK stays for launch);
 Q5.2 (build smokestacks/sun/haze in the tree scene — visible sustainability
-feedback).
+feedback — **DONE 2026-12-03**, see ROADMAP W91 findings).
 
 *Deferred by design (stays in Phase D):* Q11.2 (persist `rngStreams.automation`
 — lands with stochastic failure modes); Q11.4 (maintenance fractional
@@ -1190,8 +1190,8 @@ acceptable at ≤20 items); Q16.1 (perf trend dashboard — post-launch).
 
 **Accepted defaults — Tier 4: aesthetic follow-ups (4 items).** Q5.1 (tier
 decorative overlay) **skip** — palette+radius+canopy already signal tier, an
-overlay risks noise. Q5.2 (smokestacks/sun/haze) **build** — scheduled Tier 3
-above. Q5.3 (self-hosted fonts) **defer** — offline-build constraint; system
+overlay risks noise. Q5.2 (smokestacks/sun/haze) **build** — **DONE
+2026-12-03** (see ROADMAP W91 findings); scheduled Tier 3 above. Q5.3 (self-hosted fonts) **defer** — offline-build constraint; system
 fonts suffice. Q5.4 (per-tick score drift) **skip** — a neglected tree decaying
 without action feels punishing; score stays action-driven. [W51/W52]
 

@@ -126,6 +126,19 @@ import {
   PROVISIONAL_RENDER_DAY_PHASE_DAWN_TOD,
   PROVISIONAL_RENDER_DAY_PHASE_DAY_TOD,
   PROVISIONAL_RENDER_DAY_PHASE_DUSK_TOD,
+  // Q5.2 — sun disk + smokestacks (visible sustainability feedback).
+  PROVISIONAL_RENDER_SUN_RADIUS_PX,
+  PROVISIONAL_RENDER_SUN_CLEAN_COLOR,
+  PROVISIONAL_RENDER_SUN_POLLUTED_COLOR,
+  PROVISIONAL_RENDER_SUN_POLLUTION_MIN_OPACITY,
+  PROVISIONAL_RENDER_SUN_APEX_Y_FRACTION,
+  PROVISIONAL_RENDER_SMOKESTACK_MAX_COUNT,
+  PROVISIONAL_RENDER_SMOKESTACK_COLOR,
+  PROVISIONAL_RENDER_SMOKESTACK_MAX_HEIGHT_FRACTION,
+  PROVISIONAL_RENDER_SMOKESTACK_MAX_OPACITY,
+  PROVISIONAL_RENDER_SMOKESTACK_MIN_POLLUTION,
+  PROVISIONAL_RENDER_SMOKESTACK_PLUME_RADIUS_PX,
+  PROVISIONAL_RENDER_SMOKESTACK_PLUMES_PER_STACK,
 } from './constants/rendering.js';
 
 // ============================================================================
@@ -457,8 +470,14 @@ export class CanvasTreeRenderer implements TreeRenderer {
     }
     const struct = this._cachedStructure;
 
-    // 1. Environment: sky + ground (drawn first so the tree sits on top).
+    // 1. Environment: sky (gradient + sun + clouds) + ground. Drawn first so
+    //    the tree sits on top. The sun is painted inside _renderSky between
+    //    the gradient + the cloud overlay so clouds correctly occlude it.
     this._renderSky(ctx, env);
+    // 1b. Smokestacks (Q5.2) — back-layer industrial silhouette drawn over the
+    //    sky but behind the ground + tree. Scales with pollutionLevel: absent
+    //    at low pollution, grows to a full skyline at max pollution.
+    this._renderSmokestacks(ctx, env);
     this._renderGround(ctx, env);
 
     // 2. Tree: branches, leaves, damage markers.
@@ -645,6 +664,12 @@ export class CanvasTreeRenderer implements TreeRenderer {
     ctx.fillRect(0, 0, this._width, this._height);
     ctx.restore();
 
+    // Sun disk (Q5.2) — painted over the sky gradient but under the cloud
+    // overlay so clouds occlude it. Arcs across the sky with timeOfDay (rise
+    // at dawn, peak at noon, set at dusk, absent at night) + dims/reddens with
+    // pollutionLevel.
+    this._renderSun(ctx, env);
+
     // Cloud overlay: alpha by weatherIntensity for cloudy / rainy / stormy.
     if (this._isCloudy(env.weatherCondition)) {
       const cloudAlpha = env.weatherIntensity * PROVISIONAL_RENDER_CLOUD_OPACITY_MAX;
@@ -666,6 +691,178 @@ export class CanvasTreeRenderer implements TreeRenderer {
       condition === 'heavy-rain' ||
       condition === 'severe-storm'
     );
+  }
+
+  // -------------------------------------------------------------------------
+  // Sun disk (Q5.2 — visible sustainability feedback).
+  //
+  // A celestial marker that arcs across the sky with `timeOfDay`: rises at
+  // dawn (0.25), peaks at noon (0.5), sets at dusk (0.75), and is absent at
+  // night (outside [0.25, 0.75]). The horizontal position sweeps linearly
+  // left → right across the day window; the vertical position follows a
+  // parabola so the sun is lowest (highest on screen, smallest y) at noon.
+  //
+  // Sustainability read: the sun's fill lerps clean pale-yellow → polluted
+  // orange-red with `pollutionLevel`, and its opacity drops toward
+  // SUN_POLLUTION_MIN_OPACITY — a smoggy atmosphere literally dims + reddens
+  // the sun, mirroring real-world smog sunsets. This gives the player an
+  // at-a-glance atmospheric-degradation signal alongside the haze overlay.
+  // -------------------------------------------------------------------------
+
+  private _renderSun(ctx: CanvasRenderingContext2D, env: EnvironmentRenderData): void {
+    const tod = env.timeOfDay;
+    // Day window: [DAWN, DUSK]. Outside this the sun is below the horizon —
+    // draw nothing (the night sky + lighting overlay handle the dark scene).
+    const dawn = PROVISIONAL_RENDER_DAY_PHASE_DAWN_TOD;
+    const dusk = PROVISIONAL_RENDER_DAY_PHASE_DUSK_TOD;
+    if (tod < dawn || tod > dusk) return;
+
+    // Normalised day-progress ∈ [0, 1] across [dawn, dusk].
+    const daySpan = dusk - dawn || 1;
+    const progress = Math.min(1, Math.max(0, (tod - dawn) / daySpan));
+
+    // Horizontal: sweep left (0) → right (1) across the canvas, with a small
+    // margin so the sun disk enters/exits fully visible rather than clipping
+    // at the canvas edge.
+    const margin = PROVISIONAL_RENDER_SUN_RADIUS_PX + 4;
+    const cx = margin + progress * (this._width - 2 * margin);
+
+    // Vertical: parabola. At progress 0 (dawn) + 1 (dusk) the sun sits at the
+    // horizon (groundTop); at progress 0.5 (noon) it sits at the apex (top of
+    // sky). y = horizon - 4*rise*progress*(1-progress), peaking at progress 0.5.
+    const groundTop = this._height * (1 - PROVISIONAL_RENDER_GROUND_HEIGHT_FRACTION);
+    const apexY = this._height * PROVISIONAL_RENDER_SUN_APEX_Y_FRACTION;
+    const rise = groundTop - apexY;
+    const cy = groundTop - 4 * rise * progress * (1 - progress);
+
+    // Pollution drives tint (clean → polluted) + opacity (1 → min).
+    const pollution = Math.min(1, Math.max(0, env.pollutionLevel));
+    const color = lerpHex(
+      PROVISIONAL_RENDER_SUN_CLEAN_COLOR,
+      PROVISIONAL_RENDER_SUN_POLLUTED_COLOR,
+      pollution,
+    );
+    const opacity =
+      1 - pollution * (1 - PROVISIONAL_RENDER_SUN_POLLUTION_MIN_OPACITY);
+
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(cx, cy, PROVISIONAL_RENDER_SUN_RADIUS_PX, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // -------------------------------------------------------------------------
+  // Smokestacks / industrial skyline (Q5.2 — visible sustainability feedback).
+  //
+  // A back-layer industrial silhouette drawn over the sky but behind the
+  // ground + tree. The number of stacks, their height, and their opacity all
+  // scale with `pollutionLevel`: a pristine sky (pollution below
+  // SMOKESTACK_MIN_POLLUTION) shows a clean horizon; as pollution rises,
+  // stacks emerge one by one, grow taller, and emit drifting smoke plumes.
+  //
+  // This is the most direct sustainability read in the scene — the player
+  // sees their emissions literally build a smog-belching skyline behind
+  // their tree. Plume positions are derived purely from `_timeAccumMs` +
+  // stack/puff indices (no Math.random) so rendering stays deterministic +
+  // test-stable.
+  // -------------------------------------------------------------------------
+
+  private _renderSmokestacks(ctx: CanvasRenderingContext2D, env: EnvironmentRenderData): void {
+    const pollution = Math.min(1, Math.max(0, env.pollutionLevel));
+    if (pollution < PROVISIONAL_RENDER_SMOKESTACK_MIN_POLLUTION) return;
+
+    const groundTop = this._height * (1 - PROVISIONAL_RENDER_GROUND_HEIGHT_FRACTION);
+    const maxStackHeight = this._height * PROVISIONAL_RENDER_SMOKESTACK_MAX_HEIGHT_FRACTION;
+
+    // Stack count: scale pollution [MIN..1] → [1..MAX_COUNT]. At the threshold
+    // exactly 1 stack shows; at full pollution all MAX_COUNT stacks are up.
+    const pollutionRange = 1 - PROVISIONAL_RENDER_SMOKESTACK_MIN_POLLUTION;
+    const effectivePollution = Math.min(
+      1,
+      Math.max(0, (pollution - PROVISIONAL_RENDER_SMOKESTACK_MIN_POLLUTION) / pollutionRange),
+    );
+    const stackCount = Math.max(
+      1,
+      Math.min(
+        PROVISIONAL_RENDER_SMOKESTACK_MAX_COUNT,
+        Math.ceil(effectivePollution * PROVISIONAL_RENDER_SMOKESTACK_MAX_COUNT),
+      ),
+    );
+
+    // Each stack: a rectangular silhouette rooted at groundTop, height + width
+    // scaled by pollution. Stacks are distributed across the canvas width,
+    // flanking the tree (which sits near the horizontal centre). We avoid the
+    // dead-centre band so stacks read as a distant skyline, not a wall.
+    const opacity = effectivePollution * PROVISIONAL_RENDER_SMOKESTACK_MAX_OPACITY;
+    const stackColor = PROVISIONAL_RENDER_SMOKESTACK_COLOR;
+
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = stackColor;
+
+    // Layout: distribute `stackCount` stacks across the canvas, leaving a
+    // centre gap (≈20% of width) so the tree trunk isn't obscured. Stacks are
+    // split between the left + right bands (ceil to left, floor to right) and
+    // evenly spaced within each band. x-centres are a pure function of
+    // (stackCount, index) → stable frame-to-frame (no Math.random).
+    const centreGap = this._width * 0.2;
+    const bandWidth = (this._width - centreGap) / 2;
+    const leftCount = Math.ceil(stackCount / 2);
+    const rightCount = stackCount - leftCount;
+    const stackCentres: number[] = [];
+    for (let i = 0; i < leftCount; i++) {
+      const frac = leftCount > 1 ? i / (leftCount - 1) : 0.5;
+      stackCentres.push(frac * bandWidth);
+    }
+    for (let i = 0; i < rightCount; i++) {
+      const frac = rightCount > 1 ? i / (rightCount - 1) : 0.5;
+      stackCentres.push(this._width - bandWidth + frac * bandWidth);
+    }
+
+    const stackWidth = Math.max(8, this._width * 0.025);
+
+    for (let s = 0; s < stackCentres.length; s++) {
+      const cx = stackCentres[s]!;
+      // Height scales with pollution (short stubs at low pollution → full
+      // height at max). Add a small per-stack variation so the skyline isn't
+      // uniform: deterministic via sin(s).
+      const heightFactor = effectivePollution * (0.7 + 0.3 * (0.5 + 0.5 * Math.sin(s * 1.7)));
+      const stackHeight = Math.max(4, heightFactor * maxStackHeight);
+      const stackLeft = cx - stackWidth / 2;
+      const stackTop = groundTop - stackHeight;
+
+      // Stack body (rectangular silhouette).
+      ctx.fillRect(stackLeft, stackTop, stackWidth, stackHeight);
+
+      // Smoke plumes: PLUMES_PER_STACK puffs drifting upward from the stack
+      // top, animated by _timeAccumMs. Each puff rises + drifts right, fading
+      // as it ascends. Positions are purely a function of time + indices —
+      // deterministic, no Math.random.
+      const plumeRadius = PROVISIONAL_RENDER_SMOKESTACK_PLUME_RADIUS_PX;
+      const plumeCount = PROVISIONAL_RENDER_SMOKESTACK_PLUMES_PER_STACK;
+      // One full plume cycle every ~2.5s; puffs are staggered within the cycle.
+      const cycleMs = 2500;
+      for (let p = 0; p < plumeCount; p++) {
+        const phase = ((this._timeAccumMs / cycleMs) + p / plumeCount) % 1;
+        // Puff rises from stackTop upward; drift x by a fraction of stackHeight.
+        const puffX = cx + phase * stackHeight * 0.4;
+        const puffY = stackTop - phase * stackHeight * 0.9;
+        // Puff grows + fades as it rises.
+        const puffR = plumeRadius * (1 + phase * 0.8);
+        const puffAlpha = (1 - phase) * 0.6 * effectivePollution;
+        ctx.save();
+        ctx.globalAlpha = puffAlpha;
+        ctx.beginPath();
+        ctx.arc(puffX, puffY, puffR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    ctx.restore();
   }
 
   // -------------------------------------------------------------------------
