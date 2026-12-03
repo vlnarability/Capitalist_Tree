@@ -11,6 +11,21 @@ export const speciesPopulationSchema = z.object({
 export type SpeciesPopulation = z.infer<typeof speciesPopulationSchema>;
 
 /**
+ * A queued slow-release fertilizer dose (Q8.7). NPK amounts still waiting to
+ * release into the active soil pool + the remaining release duration (sim-
+ * days). The ResourceSystem drains a time-proportional fraction each tick
+ * (`drainSlowRelease` in `resources/nutrients.ts`). Populated only by
+ * `apply-fertilizer` with `releaseMode: 'slow'`.
+ */
+export const slowReleaseEntrySchema = z.object({
+  nitrogen: z.number().nonnegative(),
+  phosphorus: z.number().nonnegative(),
+  potassium: z.number().nonnegative(),
+  remainingDays: z.number().positive(),
+});
+export type SlowReleaseEntry = z.infer<typeof slowReleaseEntrySchema>;
+
+/**
  * Global environmental state (TDD §5.5, §8.3, §9.2; GDD §10, §170).
  *
  * Regional environments will eventually reuse this shape (TDD §5.5 note).
@@ -102,6 +117,18 @@ export const environmentStateSchema = z.object({
     organicMatter: z.number().nonnegative(),
     contamination: z.number().nonnegative(),
     nutrients: nutrientStateSchema,
+    /**
+     * Slow-release nutrient queue (Q8.7). Each entry is a dose of NPK + a
+     * remaining release duration (sim-days). The ResourceSystem drains a
+     * time-proportional fraction into `nutrients` each tick (capped at
+     * capacity; overflow lost to leach/runoff). Populated only by
+     * `apply-fertilizer` with `releaseMode: 'slow'` (default 'instant' =
+     * today's behavior, queue stays empty). Default [] (backward-compatible
+     * with pre-Q8.7 saves — they deserialize cleanly via safeParse, no
+     * schema-version bump, mirroring the `nutrientRunoff` / `airQuality`
+     * precedent among the reproduction fields).
+     */
+    slowReleaseQueue: z.array(slowReleaseEntrySchema).default([]),
     /**
      * Soil water content (L) — P2 addition. Owned and updated each tick by
      * the ResourceSystem. Read by BiologySystem's placeholder via the

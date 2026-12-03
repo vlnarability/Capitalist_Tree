@@ -46,6 +46,7 @@ import type {
   Fertilizer,
   FertilizerApplicationResult,
   NutrientState,
+  SlowReleaseEntry,
   TreeState,
   TreeSpecies,
 } from '@capitalist-tree/shared';
@@ -57,6 +58,7 @@ import {
   PROVISIONAL_RESOURCE_SOIL_NUTRIENT_CAPACITY,
   PROVISIONAL_RESOURCE_SOIL_PH_IDEAL,
   PROVISIONAL_RESOURCE_SOIL_WATER_CAPACITY,
+  PROVISIONAL_SLOW_RELEASE_DURATION_DAYS,
 } from '@capitalist-tree/shared';
 import { phFraction, compactionFraction, microbialFraction } from './soil.js';
 
@@ -283,6 +285,7 @@ export function applyFertilizer(
   fertilizer: Fertilizer,
   units: number,
   at: number,
+  options?: { releaseMode?: 'instant' | 'slow'; releaseDurationDays?: number },
 ): FertilizerApplicationResult {
   const nutrientsBefore = { ...env.soil.nutrients };
   const contaminationBefore = env.soil.contamination;
@@ -296,10 +299,39 @@ export function applyFertilizer(
     potassium: npk.potassium * units,
   };
 
+  // Q8.7 — slow-release: honor the fertilizer's `slowReleaseFraction` only when
+  // the caller opts in via `releaseMode: 'slow'`. Default ('instant' / absent) =
+  // today's behavior (100% instant, queue empty). For instant fertilizers
+  // (`slowReleaseFraction: 1.0`) `'slow'` is a no-op (0 queued).
+  const releaseMode = options?.releaseMode ?? 'instant';
+  const instantFraction =
+    releaseMode === 'slow' ? fertilizer.composition.slowReleaseFraction : 1.0;
+  const instantAdded: NutrientState = {
+    nitrogen: totalAdded.nitrogen * instantFraction,
+    phosphorus: totalAdded.phosphorus * instantFraction,
+    potassium: totalAdded.potassium * instantFraction,
+  };
+  const queuedNutrients: NutrientState = {
+    nitrogen: totalAdded.nitrogen * (1 - instantFraction),
+    phosphorus: totalAdded.phosphorus * (1 - instantFraction),
+    potassium: totalAdded.potassium * (1 - instantFraction),
+  };
+  // Only report a release duration when something is actually queued — for
+  // instant fertilizers (`slowReleaseFraction: 1.0`) in `'slow'` mode the
+  // queued amounts are all 0, so the duration is 0 (no-op, consistent result).
+  const hasQueued =
+    queuedNutrients.nitrogen > 0 ||
+    queuedNutrients.phosphorus > 0 ||
+    queuedNutrients.potassium > 0;
+  const queuedRemainingDays =
+    releaseMode === 'slow' && hasQueued
+      ? options?.releaseDurationDays ?? PROVISIONAL_SLOW_RELEASE_DURATION_DAYS
+      : 0;
+
   const nutrientsAfter: NutrientState = {
-    nitrogen: Math.min(capacity, nutrientsBefore.nitrogen + totalAdded.nitrogen),
-    phosphorus: Math.min(capacity, nutrientsBefore.phosphorus + totalAdded.phosphorus),
-    potassium: Math.min(capacity, nutrientsBefore.potassium + totalAdded.potassium),
+    nitrogen: Math.min(capacity, nutrientsBefore.nitrogen + instantAdded.nitrogen),
+    phosphorus: Math.min(capacity, nutrientsBefore.phosphorus + instantAdded.phosphorus),
+    potassium: Math.min(capacity, nutrientsBefore.potassium + instantAdded.potassium),
   };
   const nutrientsAdded: NutrientState = {
     nitrogen: nutrientsAfter.nitrogen - nutrientsBefore.nitrogen,
@@ -307,9 +339,9 @@ export function applyFertilizer(
     potassium: nutrientsAfter.potassium - nutrientsBefore.potassium,
   };
   const nutrientsOverflowed: NutrientState = {
-    nitrogen: Math.max(0, totalAdded.nitrogen - nutrientsAdded.nitrogen),
-    phosphorus: Math.max(0, totalAdded.phosphorus - nutrientsAdded.phosphorus),
-    potassium: Math.max(0, totalAdded.potassium - nutrientsAdded.potassium),
+    nitrogen: Math.max(0, instantAdded.nitrogen - nutrientsAdded.nitrogen),
+    phosphorus: Math.max(0, instantAdded.phosphorus - nutrientsAdded.phosphorus),
+    potassium: Math.max(0, instantAdded.potassium - nutrientsAdded.potassium),
   };
 
   // Contamination: each unit of overflowed nutrient contributes a small amount.
@@ -324,8 +356,9 @@ export function applyFertilizer(
     totalOverflow * PROVISIONAL_RESOURCE_CONTAMINATION_PER_EXCESS_NUTRIENT * soilSaturation;
   // The fertilizer's intrinsic contamination per unit (synthetic fertilizers
   // carry salts / heavy metals; composts are nearly clean). Always added
-  // (even when soil is below capacity) — captures the rule that "excessive or
-  // inappropriate application can damage soil".
+  // (even when soil is below capacity) — captures the rule that "excessive
+  // or inappropriate application can damage soil". Scales with the full units
+  // applied (the fertilizer's salts enter the soil regardless of release mode).
   const contaminationIntrinsic = fertilizer.composition.contaminationPerUnit * units;
   const contaminationAfter = contaminationBefore + contaminationIntrinsic + contaminationFromOverflow;
 
@@ -341,8 +374,68 @@ export function applyFertilizer(
     contaminationBefore,
     contaminationAfter,
     organicMatterAdded,
+    queuedNutrients,
+    queuedRemainingDays,
     at,
   };
+}
+
+/**
+ * Drain a time-proportional fraction of the slow-release queue into the active
+ * soil nutrient pool (Q8.7). Called by ResourceSystem each tick BEFORE
+ * `computeNutrientBalance`, so released nutrients participate in this tick's
+ * uptake/leach. Mutates `env.soil.nutrients` + `env.soil.slowReleaseQueue` in
+ * place (consistent with `applyNutrientBalance`).
+ *
+ * Each entry releases `entry.{nutrient} × (stepDays / remainingDays)` per tick
+ * — a constant per-tick rate (because both the remaining amount + remaining
+ * time shrink proportionally), so the full dose is released exactly over the
+ * configured duration regardless of sim step rate. Overflow above soil
+ * capacity is lost (leach/runoff), matching instant-release behavior; the
+ * entry still drains at its intended rate (deterministic lifetime).
+ */
+export function drainSlowRelease(env: EnvironmentState, stepDays: number): void {
+  const queue = env.soil.slowReleaseQueue;
+  if (!queue || queue.length === 0) return;
+  const capacity = PROVISIONAL_RESOURCE_SOIL_NUTRIENT_CAPACITY;
+  const remaining: SlowReleaseEntry[] = [];
+  for (const entry of queue) {
+    if (entry.remainingDays <= 0) continue; // defensive — schema guarantees > 0
+    const fraction = Math.min(1, stepDays / entry.remainingDays);
+    const releaseN = entry.nitrogen * fraction;
+    const releaseP = entry.phosphorus * fraction;
+    const releaseK = entry.potassium * fraction;
+    // Add to active pool (capped at capacity; overflow lost).
+    env.soil.nutrients.nitrogen = Math.min(
+      capacity,
+      env.soil.nutrients.nitrogen + releaseN,
+    );
+    env.soil.nutrients.phosphorus = Math.min(
+      capacity,
+      env.soil.nutrients.phosphorus + releaseP,
+    );
+    env.soil.nutrients.potassium = Math.min(
+      capacity,
+      env.soil.nutrients.potassium + releaseK,
+    );
+    // Decrement by the intended release (drain at fixed rate; overflow lost).
+    const nextNitrogen = entry.nitrogen - releaseN;
+    const nextPhosphorus = entry.phosphorus - releaseP;
+    const nextPotassium = entry.potassium - releaseK;
+    const nextRemainingDays = entry.remainingDays - stepDays;
+    if (
+      nextRemainingDays > 0 &&
+      (nextNitrogen > 0 || nextPhosphorus > 0 || nextPotassium > 0)
+    ) {
+      remaining.push({
+        nitrogen: Math.max(0, nextNitrogen),
+        phosphorus: Math.max(0, nextPhosphorus),
+        potassium: Math.max(0, nextPotassium),
+        remainingDays: nextRemainingDays,
+      });
+    }
+  }
+  env.soil.slowReleaseQueue = remaining;
 }
 
 /**

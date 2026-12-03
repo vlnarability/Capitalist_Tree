@@ -504,17 +504,50 @@ const applyFertilizerHandler: ActionListener<ApplyFertilizerAction> = (state, ac
   };
   const soil = next.world.environment.soil;
 
+  // Q8.7 — pass the optional release-mode options through. Built conditionally
+  // to satisfy `exactOptionalPropertyTypes` (passing `{ releaseMode: undefined }`
+  // would not be assignable to `{ releaseMode?: 'instant' | 'slow' }`).
+  const fertilizerOptions: {
+    releaseMode?: 'instant' | 'slow';
+    releaseDurationDays?: number;
+  } = {};
+  if (action.payload.releaseMode !== undefined) {
+    fertilizerOptions.releaseMode = action.payload.releaseMode;
+  }
+  if (action.payload.releaseDurationDays !== undefined) {
+    fertilizerOptions.releaseDurationDays = action.payload.releaseDurationDays;
+  }
   const result: FertilizerApplicationResult = applyFertilizer(
     next.world.environment,
     fertilizer,
     action.payload.units,
     state.clock.elapsedSeconds,
+    fertilizerOptions,
   );
 
   // Apply the result to the soil state.
   soil.nutrients = { ...result.nutrientsAfter };
   soil.contamination = result.contaminationAfter;
   soil.organicMatter = Math.max(0, soil.organicMatter + result.organicMatterAdded);
+  // Q8.7 — if the application queued slow-release nutrients, append the dose
+  // to the soil's slow-release queue (drained time-proportionally by the
+  // ResourceSystem each tick). Instant mode (default) queues nothing.
+  if (
+    result.queuedRemainingDays > 0 &&
+    (result.queuedNutrients.nitrogen > 0 ||
+      result.queuedNutrients.phosphorus > 0 ||
+      result.queuedNutrients.potassium > 0)
+  ) {
+    soil.slowReleaseQueue = [
+      ...(soil.slowReleaseQueue ?? []),
+      {
+        nitrogen: result.queuedNutrients.nitrogen,
+        phosphorus: result.queuedNutrients.phosphorus,
+        potassium: result.queuedNutrients.potassium,
+        remainingDays: result.queuedRemainingDays,
+      },
+    ];
+  }
 
   const events: SimulationEvent[] = [
     {

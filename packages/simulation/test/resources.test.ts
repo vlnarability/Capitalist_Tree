@@ -25,6 +25,7 @@ import {
   computeNutrientBalance,
   applyNutrientBalance,
   applyFertilizer,
+  drainSlowRelease,
   applyWaterToSoil,
 } from '../src/resources/nutrients.js';
 import {
@@ -63,6 +64,7 @@ function neutralEnv(overrides: Partial<EnvironmentState> = {}): EnvironmentState
       organicMatter: 50,
       contamination: 0,
       nutrients: { nitrogen: 50, phosphorus: 50, potassium: 50 },
+      slowReleaseQueue: [],
       soilWater: 100,
       ph: 6.5,
       compaction: 0,
@@ -681,6 +683,92 @@ describe('excess fertilizer increases contamination (TDD §18.1, GDD §8.3)', ()
     const compostAdded = compostResult.contaminationAfter - compostResult.contaminationBefore;
     const ureaAdded = ureaResult.contaminationAfter - ureaResult.contaminationBefore;
     expect(compostAdded).toBeLessThan(ureaAdded);
+  });
+});
+
+describe('slow-release fertilizer (Q8.7)', () => {
+  it('releaseMode "slow" honors slowReleaseFraction: compost 30% instant, 70% queued', () => {
+    const env = neutralEnv({ soil: { soilWater: 50, organicMatter: 50, contamination: 0, nutrients: { nitrogen: 30, phosphorus: 30, potassium: 30 }, health: 1, ph: 6.5, compaction: 0, microbialActivity: 1.0 } });
+    const npk = COMPOST.composition.npk;
+    const result = applyFertilizer(env, COMPOST, 1, 0, { releaseMode: 'slow' });
+    // 30% instant (added to soil; soil at 30 + 30% of NPK is well under cap 200).
+    expect(result.nutrientsAdded.nitrogen).toBeCloseTo(npk.nitrogen * 0.3, 6);
+    expect(result.nutrientsAdded.phosphorus).toBeCloseTo(npk.phosphorus * 0.3, 6);
+    expect(result.nutrientsAdded.potassium).toBeCloseTo(npk.potassium * 0.3, 6);
+    // 70% queued.
+    expect(result.queuedNutrients.nitrogen).toBeCloseTo(npk.nitrogen * 0.7, 6);
+    expect(result.queuedNutrients.phosphorus).toBeCloseTo(npk.phosphorus * 0.7, 6);
+    expect(result.queuedNutrients.potassium).toBeCloseTo(npk.potassium * 0.7, 6);
+    // Default duration 14 days.
+    expect(result.queuedRemainingDays).toBe(14);
+    expect(result.nutrientsOverflowed.nitrogen).toBe(0);
+  });
+
+  it('releaseMode "slow" with custom releaseDurationDays', () => {
+    const env = neutralEnv();
+    const result = applyFertilizer(env, COMPOST, 1, 0, { releaseMode: 'slow', releaseDurationDays: 7 });
+    expect(result.queuedRemainingDays).toBe(7);
+  });
+
+  it('default (no releaseMode) = instant, backward-compatible: nothing queued', () => {
+    const env = neutralEnv();
+    const result = applyFertilizer(env, COMPOST, 1, 0);
+    // 100% instant (today's behavior — slowReleaseFraction IGNORED unless
+    // the caller opts in via releaseMode: 'slow').
+    expect(result.nutrientsAdded.nitrogen).toBe(COMPOST.composition.npk.nitrogen);
+    expect(result.queuedNutrients.nitrogen).toBe(0);
+    expect(result.queuedNutrients.phosphorus).toBe(0);
+    expect(result.queuedNutrients.potassium).toBe(0);
+    expect(result.queuedRemainingDays).toBe(0);
+  });
+
+  it('releaseMode "slow" on an instant fertilizer (slowReleaseFraction 1.0) is a no-op', () => {
+    const env = neutralEnv();
+    const result = applyFertilizer(env, BALANCED_10_10_10, 1, 0, { releaseMode: 'slow' });
+    // 100% instant, nothing queued (balanced is instant-release).
+    expect(result.nutrientsAdded.nitrogen).toBe(10);
+    expect(result.queuedNutrients.nitrogen).toBe(0);
+    expect(result.queuedRemainingDays).toBe(0);
+  });
+
+  it('drainSlowRelease releases a time-proportional fraction per tick', () => {
+    const env = neutralEnv({ soil: { soilWater: 50, organicMatter: 50, contamination: 0, nutrients: { nitrogen: 0, phosphorus: 0, potassium: 0 }, health: 1, ph: 6.5, compaction: 0, microbialActivity: 1.0 } });
+    env.soil.slowReleaseQueue = [{ nitrogen: 70, phosphorus: 0, potassium: 0, remainingDays: 14 }];
+    drainSlowRelease(env, 1); // 1 sim-day step → 70/14 = 5 N released.
+    expect(env.soil.nutrients.nitrogen).toBe(5);
+    expect(env.soil.slowReleaseQueue).toHaveLength(1);
+    expect(env.soil.slowReleaseQueue[0]!.nitrogen).toBe(65);
+    expect(env.soil.slowReleaseQueue[0]!.remainingDays).toBe(13);
+  });
+
+  it('drainSlowRelease fully drains over the configured duration (linear, no drift)', () => {
+    const env = neutralEnv({ soil: { soilWater: 50, organicMatter: 50, contamination: 0, nutrients: { nitrogen: 0, phosphorus: 0, potassium: 0 }, health: 1, ph: 6.5, compaction: 0, microbialActivity: 1.0 } });
+    env.soil.slowReleaseQueue = [{ nitrogen: 70, phosphorus: 0, potassium: 0, remainingDays: 14 }];
+    for (let i = 0; i < 14; i++) drainSlowRelease(env, 1);
+    expect(env.soil.slowReleaseQueue).toHaveLength(0);
+    // Total released into soil = 70 (the full dose). Pure drain helper — tree
+    // uptake/leach don't run here (that's the full ResourceSystem).
+    expect(env.soil.nutrients.nitrogen).toBeCloseTo(70, 6);
+  });
+
+  it('drainSlowRelease on an empty queue is a no-op', () => {
+    const env = neutralEnv();
+    env.soil.slowReleaseQueue = [];
+    const beforeN = env.soil.nutrients.nitrogen;
+    drainSlowRelease(env, 1);
+    expect(env.soil.nutrients.nitrogen).toBe(beforeN);
+    expect(env.soil.slowReleaseQueue).toEqual([]);
+  });
+
+  it('drainSlowRelease caps release at soil capacity (overflow lost, entry still drains)', () => {
+    const env = neutralEnv({ soil: { soilWater: 50, organicMatter: 50, contamination: 0, nutrients: { nitrogen: PROVISIONAL_RESOURCE_SOIL_NUTRIENT_CAPACITY - 1, phosphorus: 0, potassium: 0 }, health: 1, ph: 6.5, compaction: 0, microbialActivity: 1.0 } });
+    env.soil.slowReleaseQueue = [{ nitrogen: 70, phosphorus: 0, potassium: 0, remainingDays: 14 }];
+    drainSlowRelease(env, 1);
+    // Only 1 unit of headroom; release 5 → 1 accepted, 4 lost (overflow).
+    expect(env.soil.nutrients.nitrogen).toBe(PROVISIONAL_RESOURCE_SOIL_NUTRIENT_CAPACITY);
+    // Entry still drained by the full 5 (overflow lost, not deferred).
+    expect(env.soil.slowReleaseQueue[0]!.nitrogen).toBe(65);
+    expect(env.soil.slowReleaseQueue[0]!.remainingDays).toBe(13);
   });
 });
 

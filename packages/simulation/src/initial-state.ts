@@ -268,6 +268,7 @@ export function initializeState(config: GameConfig): GameState {
           organicMatter: PROVISIONAL_RESOURCE_INITIAL_ORGANIC_MATTER,
           contamination: 0,
           nutrients: { ...PROVISIONAL_RESOURCE_INITIAL_SOIL_NUTRIENTS },
+          slowReleaseQueue: [],
           soilWater: PROVISIONAL_RESOURCE_INITIAL_SOIL_WATER,
           ph: 6.5,
           compaction: 0,

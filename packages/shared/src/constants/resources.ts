@@ -137,6 +137,12 @@ export const PROVISIONAL_RESOURCE_NUTRIENT_REPLENISH_PER_DAY = 0.001;
 // of usable nutrients (GDD §10.3: environmental feedback).
 export const PROVISIONAL_RESOURCE_SOIL_NUTRIENT_CAPACITY = 200;
 
+// Q8.7 — default slow-release duration (sim-days) for a queued fertilizer dose
+// when `apply-fertilizer` is dispatched with `releaseMode: 'slow'` but no
+// explicit `releaseDurationDays`. 14 days ≈ two weeks of sustained nutrition,
+// matching real slow-release fertilizer spans (polymer-coated urea etc.).
+export const PROVISIONAL_SLOW_RELEASE_DURATION_DAYS = 14;
+
 // PROVISIONAL (GDD §17: detailed resource simulation equations)
 //
 // Contamination added per unit of nutrient applied above the soil nutrient

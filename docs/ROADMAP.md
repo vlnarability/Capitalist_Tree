@@ -387,7 +387,8 @@ work. Ordered by dependency/risk.
       Q7.2 (research-unlock gating on equipment/business capabilities —
       **DONE 2026-12-02**, see findings below), Q8.6
       (`insufficient-energy` automation reason — **DONE 2026-12-02**, see findings
-      below), Q8.7 (slow-release fertilizer), Q8.8 (verify soil pH/compaction/
+      below), Q8.7 (slow-release fertilizer — **DONE 2026-12-02**, see findings
+      below), Q8.8 (verify soil pH/compaction/
       microbial modeled vs stubbed — **VERIFIED 2026-12-02**, see findings below),
       Q9.3 (per-input `consumptionRatios`), Q9.4 (fractional accumulators for
       sub-minor-unit accrual), Q9.7 (severance on lay-off — **DONE 2026-12-02**,
@@ -689,6 +690,47 @@ work. Ordered by dependency/risk.
       reduce the ratio at runtime is a natural follow-up (requires clarifying
       the multiplier semantics — "+0.1 efficiency" vs "-10% waste" — a design
       decision).
+      **Findings (Q8.7, DONE 2026-12-02):** slow-release fertilizer wired as an
+      opt-in additive mechanic. The `slowReleaseFraction` field ALREADY existed
+      on `fertilizerCompositionSchema` (default 1.0, set to 0.3 on `compost`)
+      but was a STUB — the pure `applyFertilizer` never read it. Now honored
+      only when the caller opts in via a new optional `releaseMode: 'instant' |
+      'slow'` on `applyFertilizerActionSchema` (default absent = 'instant' =
+      today's behavior — 100% instant, queue empty). When `'slow'`:
+      `slowReleaseFraction` of the NPK is added instantly (capped at capacity,
+      overflow → contamination as today); the remainder is queued on a new
+      `env.soil.slowReleaseQueue: Array<{N, P, K, remainingDays}>` field
+      (`.default([])` — backward-compatible with pre-Q8.7 saves via safeParse,
+      no schema-version bump, mirroring the `nutrientRunoff` / `airQuality`
+      precedent). A new `drainSlowRelease(env, stepDays)` pure helper in
+      `resources/nutrients.ts` runs in `ResourceSystem` (slot #4, sole owner of
+      `env.soil.nutrients`) BEFORE `computeNutrientBalance` each tick — it
+      releases a time-proportional fraction (`entry.{nutrient} × stepDays /
+      remainingDays`, a constant per-tick rate since remaining amount + time
+      shrink proportionally → full dose released exactly over the configured
+      duration regardless of sim step rate), capped at capacity (overflow lost
+      to leach/runoff; entry still drains at its intended rate → deterministic
+      lifetime). Optional `releaseDurationDays` on the action (default
+      `PROVISIONAL_SLOW_RELEASE_DURATION_DAYS` = 14). For instant fertilizers
+      (`slowReleaseFraction: 1.0` — balanced/urea) `'slow'` is a no-op (0
+      queued). The intrinsic contamination + organic matter scale with the FULL
+      units (the fertilizer's salts/organic matter enter the soil regardless of
+      release mode). **Zero DR-1 / W57-100yr / W77-25yr / design-promise-bot
+      impact**: those tests invoke `apply-fertilizer` with `fertilizer:compost`
+      but do NOT set `releaseMode` → instant → today's exact trajectories
+      (they assert only loose thresholds — deathDay, collapseDay,
+      tree-survives-horizon — not exact `soil.nutrients`). Zero determinism
+      risk (the determinism-acceptance test doesn't invoke `apply-fertilizer`).
+      shared + sim typecheck ✓; shared + sim suite 1384/1384 ✓ (+10 Q8.7
+      tests: 8 pure — slow/instant/no-op/custom-duration/drain-linear/
+      drain-empty/drain-cap; 2 integration — dispatch+ResourceSystem drain +
+      backward-compat). Residual (deferred): the existing
+      `slowReleaseFraction: 0.3` on `compost` is NOT auto-honored (only opt-in
+      via `releaseMode: 'slow'`) — wiring it to fire automatically on every
+      compost application would shift the DR-1 / W57 / W77 trajectories (a
+      balance-affecting change requiring re-baselining the long-horizon
+      report); the opt-in path lets callers opt in per-application without
+      that cost.
 - [ ] **W92** Tier 2 cosmetic line — environment/background skins (Q4.1:
       time-of-day moods + biome backdrops), then tree skins. Reuses the W67
       catalog infra. Deferred Phase 4 cosmetics stay gated on commercial release
@@ -709,6 +751,21 @@ B/C/D/E is depth/polish/implementation, not gating.
 
 ## Changelog
 
+- 2026-12-02 — **W91 / Q8.7** slow-release fertilizer (opt-in additive
+  mechanic). The `slowReleaseFraction` field on `fertilizerCompositionSchema`
+  (default 1.0, 0.3 on compost) was a STUB — `applyFertilizer` never read it.
+  Now honored only when the caller opts in via a new optional `releaseMode:
+  'instant' | 'slow'` on `applyFertilizerActionSchema` (default absent =
+  'instant' = today's behavior). When 'slow': `slowReleaseFraction` of the NPK
+  is added instantly, the remainder queued on a new `env.soil.slowReleaseQueue`
+  field (`.default([])`, backward-compatible — no schema-version bump). A new
+  `drainSlowRelease` helper runs in ResourceSystem (slot #4) before
+  `computeNutrientBalance` each tick, releasing a time-proportional fraction
+  (constant per-tick rate, step-rate-independent, capped at capacity with
+  overflow lost). Optional `releaseDurationDays` (default 14). For instant
+  fertilizers (balanced/urea) 'slow' is a no-op. Zero DR-1 / W57 / W77 /
+  determinism impact (those tests don't set `releaseMode` → instant →
+  unchanged). shared + sim typecheck ✓; suite 1384/1384 ✓ (+10 tests).
 - 2026-12-02 — **W91 / Q9.3 + Q11.1** per-input consumptionRatios + event-
   policy wiring verification. Q9.3: added optional `consumptionRatio` to
   `resourceCostSchema` (absent = 1.0, backward-compatible) + an

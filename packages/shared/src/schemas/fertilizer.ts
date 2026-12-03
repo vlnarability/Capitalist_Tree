@@ -104,6 +104,17 @@ export const fertilizerApplicationResultSchema = z.object({
   contaminationAfter: z.number().nonnegative(),
   /** Organic matter added. */
   organicMatterAdded: z.number().nonnegative(),
+  /**
+   * NPK queued on `soil.slowReleaseQueue` for time-proportional release (Q8.7).
+   * `{0,0,0}` when `releaseMode` is `'instant'` / absent (today's behavior).
+   */
+  queuedNutrients: nutrientStateSchema.default({ nitrogen: 0, phosphorus: 0, potassium: 0 }),
+  /**
+   * Release duration (sim-days) for the queued portion. 0 when instant
+   * (`releaseMode` absent / `'instant'`); the configured duration (default 14)
+   * when `'slow'`.
+   */
+  queuedRemainingDays: z.number().nonnegative().default(0),
   /** Simulation time the application occurred. */
   at: z.number().int().nonnegative(),
 });

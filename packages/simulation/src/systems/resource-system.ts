@@ -53,6 +53,7 @@ import type { System, SystemContext, SystemResult } from './system.js';
 import {
   computeNutrientBalance,
   applyNutrientBalance,
+  drainSlowRelease,
 } from '../resources/nutrients.js';
 import {
   computeSoilEvaporationRate,
@@ -132,6 +133,12 @@ export const resourceSystem: System = {
       microbialActivity: env.soil.microbialActivity,
     });
     applyWaterBalance(env, tree, waterBalance);
+
+    // 2b. Slow-release drain (Q8.7) — release a time-proportional fraction of
+    // the queued slow-release nutrients into the active pool BEFORE the
+    // nutrient balance, so released nutrients participate in this tick's
+    // uptake/leach. No-op when the queue is empty (the default — instant mode).
+    drainSlowRelease(env, stepDays);
 
     // 3. Nutrient balance (coupled soil + tree pools).
     const nutrientBalance = computeNutrientBalance({

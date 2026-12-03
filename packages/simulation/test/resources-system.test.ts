@@ -220,6 +220,48 @@ describe('engine.executeAction — apply-fertilizer', () => {
       }),
     ).toThrow(/unknown fertilizer id/);
   });
+
+  it('Q8.7: releaseMode "slow" queues nutrients + the ResourceSystem drains them over time', () => {
+    const initial = engine.initialize(cfg(42));
+    const beforeN = initial.world.environment.soil.nutrients.nitrogen;
+    // Apply compost in slow mode (slowReleaseFraction 0.3 → 30% instant, 70%
+    // queued over 7 sim-days).
+    const r = engine.executeAction(initial, {
+      type: 'apply-fertilizer',
+      payload: {
+        fertilizerId: 'fertilizer:compost',
+        units: 1,
+        releaseMode: 'slow',
+        releaseDurationDays: 7,
+      },
+    });
+    // Queue populated with the 70% slow fraction.
+    const queue = r.state.world.environment.soil.slowReleaseQueue;
+    expect(queue).toHaveLength(1);
+    expect(queue[0]!.remainingDays).toBe(7);
+    expect(queue[0]!.nitrogen).toBeGreaterThan(0);
+    // 30% instant fraction added to the active pool now.
+    expect(r.state.world.environment.soil.nutrients.nitrogen).toBeGreaterThan(beforeN);
+
+    // Advance one sim step — the ResourceSystem drains a time-proportional
+    // fraction of the queue (BEFORE the nutrient balance).
+    const stepped = engine.advance(r.state, STEP);
+    const queueAfter = stepped.state.world.environment.soil.slowReleaseQueue;
+    // Entry still present (7 days >> 1 step), with reduced remainingDays + N.
+    expect(queueAfter).toHaveLength(1);
+    expect(queueAfter[0]!.remainingDays).toBeLessThan(7);
+    expect(queueAfter[0]!.nitrogen).toBeLessThan(queue[0]!.nitrogen);
+  });
+
+  it('Q8.7: default (no releaseMode) queues nothing — backward-compatible', () => {
+    const initial = engine.initialize(cfg(42));
+    const r = engine.executeAction(initial, {
+      type: 'apply-fertilizer',
+      payload: { fertilizerId: 'fertilizer:compost', units: 1 },
+    });
+    // No releaseMode → instant (today's behavior) → queue stays empty.
+    expect(r.state.world.environment.soil.slowReleaseQueue).toEqual([]);
+  });
 });
 
 describe('ResourceSystem + WeatherSystem integration — stress notifications', () => {

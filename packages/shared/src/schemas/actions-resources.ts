@@ -48,6 +48,22 @@ export const applyFertilizerActionSchema = z.object({
      * applied to the shared soil nutrient pool, not directly to the tree.
      */
     treeId: z.string().min(1).optional(),
+    /**
+     * Release mode (Q8.7). `'instant'` (default / absent) = today's behavior —
+     * the full NPK dose is added to soil immediately (capped at capacity).
+     * `'slow'` = honor the fertilizer's `composition.slowReleaseFraction` —
+     * that fraction is added instantly, the remainder is queued on
+     * `soil.slowReleaseQueue` + released time-proportionally over
+     * `releaseDurationDays` by the ResourceSystem. For instant fertilizers
+     * (`slowReleaseFraction: 1.0`, e.g. balanced/urea) `'slow'` is a no-op.
+     */
+    releaseMode: z.enum(['instant', 'slow']).optional(),
+    /**
+     * Release duration (sim-days) for the queued portion when `releaseMode` is
+     * `'slow'`. Defaults to `PROVISIONAL_SLOW_RELEASE_DURATION_DAYS` (14) if
+     * absent. Ignored when `releaseMode` is `'instant'` / absent.
+     */
+    releaseDurationDays: z.number().positive().optional(),
   }),
 });
 export type ApplyFertilizerAction = z.infer<typeof applyFertilizerActionSchema>;
