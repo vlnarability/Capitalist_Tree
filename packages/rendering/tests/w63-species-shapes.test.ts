@@ -199,12 +199,17 @@ describe('W66 — palm frond stems (layout.fronds)', () => {
     expect(layout.fronds).toEqual([]);
   });
 
-  it('full foliage yields the max frond count (14); sparse yields the min (4)', () => {
+  it('frond count is the fixed biological constant (14), independent of leaf density', () => {
+    // Fronds are the palm's radiating silhouette STEMS, not money-leaves — a
+    // real date palm carries ~14 live fronds regardless of how many leaflets
+    // (money-leaves) fill the crown. So the frond count is fixed at 14 and does
+    // NOT scale with foliageDensity / leafCount. (The leaflet circles drawn on
+    // top of the fronds DO track leafCount — see the per-leaf tests in
+    // canvas-tree-renderer.test.ts.) Sparse vs full foliage → same frond count.
     const full = layoutFor('species:date-palm', { currentLeaves: 2050, leafCapacity: 2050 });
     const sparse = layoutFor('species:date-palm', { currentLeaves: 205, leafCapacity: 2050 });
-    expect(full.fronds.length).toBe(14); // round(14 * 1.0)
-    expect(sparse.fronds.length).toBe(4); // max(4, round(14 * 0.1)) = max(4, 1)
-    expect(sparse.fronds.length).toBeLessThan(full.fronds.length);
+    expect(full.fronds.length).toBe(14);
+    expect(sparse.fronds.length).toBe(14);
   });
 });
 

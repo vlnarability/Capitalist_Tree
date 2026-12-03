@@ -27,6 +27,7 @@ import {
   PROVISIONAL_RENDER_BRANCH_CHILD_COUNT,
   PROVISIONAL_RENDER_BRANCH_LENGTH_DECAY,
   PROVISIONAL_RENDER_BRANCH_DIAMETER_DECAY,
+  PROVISIONAL_RENDER_MAX_LEAF_SLOTS,
 } from './constants/rendering.js';
 
 // ============================================================================
@@ -369,8 +370,16 @@ export function buildTreeLayout(
   grow(baseX, baseY, 0, trunkLengthPx, trunkDiameterPx, 0);
 
   // ----- Leaf slots -----
-  // Distribute leaf slots around the canopy. Each slot's tier is picked from a
-  // deterministic distribution: ~70% tier 0, ~20% tier 1, ~10% tier 2.
+  // Generate a FIXED pool of leaf attachment slots (PROVISIONAL_RENDER_MAX_LEAF_SLOTS).
+  // Each drawing backend draws exactly the first `tree.leafCount` of these — so
+  // the visible + clickable leaf count always equals `tree.leafCount` (one leaf
+  // = one banknote, per GDD §13.4). Positions are LCG-deterministic per
+  // structural signature, so they're cache-stable: growing a new leaf just
+  // reveals the next pre-generated slot (the signature deliberately excludes
+  // leafCount, so the LCG seed — and therefore every slot's position — stays
+  // fixed as leaves grow/drop). foliageDensity is NOT used here (it would
+  // double-shrink the count: the sim already sets currentLeaves to reflect
+  // seasonalCondition + stress, so leafCount is the authoritative count).
   // W63: per-shape canopy geometry — varies the leaf-slot distribution by
   // SpeciesShape (round oak vs oval maple vs conical spruce vs columnar poplar
   // vs palm frond crown).
@@ -379,10 +388,7 @@ export function buildTreeLayout(
   const trunkTopY = baseY - trunkLengthPx;
   const canopyCenterY = trunkTopY - geo.centerYAboveTrunkTop;
 
-  // Cap the total slot count to keep per-frame draw cost bounded.
-  const maxSlots = 120;
-  const densityFactor = Math.min(1, Math.max(0, tree.foliageDensity));
-  const slotCount = Math.max(0, Math.round(maxSlots * densityFactor));
+  const slotCount = Math.max(0, PROVISIONAL_RENDER_MAX_LEAF_SLOTS);
 
   const leafSlots: LeafSlot[] = [];
   for (let i = 0; i < slotCount; i++) {
@@ -442,11 +448,12 @@ export function buildTreeLayout(
   // the leaf slots (which cluster as leaflets filling the fan region): a real
   // palm has a bounded frond count (~14 live fronds), not one stem per leaflet,
   // so the silhouette reads as distinct radiating fronds rather than a dense
-  // disc. Count scales with foliageDensity (a sparse palm has fewer fronds).
-  // Broadleaf / conifer / stumps get no fronds (empty).
+  // disc. Fixed at the biological constant (14) — fronds are a silhouette
+  // element, not money-leaves, so they don't track `leafCount` (which drives
+  // the leaflet circles drawn on top). Broadleaf / conifer / stumps get none.
   const fronds: FrondSegment[] = [];
   if (tree.speciesShape === 'palm') {
-    const frondCount = Math.max(4, Math.round(14 * densityFactor));
+    const frondCount = 14;
     const frondDiameter = Math.max(0.8, trunkDiameterPx * 0.15);
     for (let i = 0; i < frondCount; i++) {
       // fanTheta sweeps 0..π — the lower semicircle (sin ≥ 0 → downward fronds).

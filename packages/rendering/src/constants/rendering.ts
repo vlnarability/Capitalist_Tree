@@ -457,6 +457,24 @@ export const PROVISIONAL_RENDER_SNOW_PARTICLE_POOL_SIZE = 150;
 // PROVISIONAL (TDD §15.3: autumn falling-leaf animation)
 export const PROVISIONAL_RENDER_FALLING_LEAF_POOL_SIZE = 50;
 
+// PROVISIONAL (GDD §13.4: Tree Visualization — leaf-slot pool ceiling, Q5.2-fix)
+//
+// Maximum number of leaf attachment slots `buildTreeLayout` generates for a
+// living tree. The pool is generated ONCE per structural signature (positions
+// are LCG-deterministic per signature, so they're cache-stable) and each
+// backend draws exactly the first `tree.leafCount` of them — so the number of
+// visible + clickable leaves always equals `tree.leafCount` (one leaf = one
+// banknote, per GDD §13.4). Growing leaves just reveals the next pre-generated
+// slot; it never re-randomises existing positions (leafCount is deliberately
+// NOT part of `treeStructureSignature`, so the LCG seed is stable).
+//
+// Sized to exceed the largest `leafCapacity` in content (200 — see
+// packages/content/src/species/*) so every money-leaf always has a slot even
+// at full canopy. 256 leaves drawn per frame is well within Canvas 2D / SVG /
+// WebGL budgets at 60fps. Raise this if a future species exceeds it; the
+// backends already `min(slots.length, leafCount)` so an oversized pool is safe.
+export const PROVISIONAL_RENDER_MAX_LEAF_SLOTS = 256;
+
 // ----------------------------------------------------------------------------
 // Wind sway (TDD §15.3 — animation).
 // @provisional: wind amplitude + frequency are GDD §14 cosmetic items

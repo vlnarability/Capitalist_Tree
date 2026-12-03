@@ -187,6 +187,52 @@ describe('W64 — SvgTreeRenderer', () => {
   it('factory: createTreeRenderer({ kind: "svg" }) throws if container is missing', () => {
     expect(() => createTreeRenderer({ kind: 'svg', container: null })).toThrowError(/container/);
   });
+
+  it('draws exactly `leafCount` leaf circles (Q5.2-fix: visible == stated count)', () => {
+    // The SVG backend must mirror Canvas: emit exactly `tree.leafCount` leaf
+    // <circle>s (one leaf = one banknote, GDD §13.4). A healthy tree has no
+    // damage markers, so every <circle> is a leaf — the count is exact.
+    const container = makeMockContainer();
+    const r = new SvgTreeRenderer({ container });
+    const tree = buildTreeRenderData(
+      baseTree({
+        speciesId: 'species:white-oak',
+        foliage: {
+          currentLeaves: 20,
+          leafCapacity: 2050,
+          activeLeafArea: 5,
+          seasonalCondition: 1,
+          leafGrowthProgress: 0,
+        },
+      }),
+      { season: 'summer' },
+    );
+    const env = buildEnvironmentRenderData(baseWorld(), baseClock());
+    r.render(tree, env, 16);
+    const circleCount = (container.innerHTML.match(/<circle/g) || []).length;
+    expect(circleCount).toBe(20);
+  });
+
+  it('draws 0 leaf circles when leafCount is 0 (empty canopy, summer)', () => {
+    const container = makeMockContainer();
+    const r = new SvgTreeRenderer({ container });
+    const tree = buildTreeRenderData(
+      baseTree({
+        speciesId: 'species:white-oak',
+        foliage: {
+          currentLeaves: 0,
+          leafCapacity: 2050,
+          activeLeafArea: 5,
+          seasonalCondition: 1,
+          leafGrowthProgress: 0,
+        },
+      }),
+      { season: 'summer' },
+    );
+    const env = buildEnvironmentRenderData(baseWorld(), baseClock());
+    r.render(tree, env, 16);
+    expect(container.innerHTML).not.toContain('<circle');
+  });
 });
 
 // ----------------------------------------------------------------------------

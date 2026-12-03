@@ -258,8 +258,12 @@ export class WebGlTreeRenderer implements TreeRenderer {
     return this._uploadBuffer(gl, new Float32Array(data));
   }
 
-  /** Build the leaf vertex buffer (1 vertex per leaf slot, colored by the
-   * seasonal foliage color). */
+  /** Build the leaf vertex buffer — exactly `tree.leafCount` vertices (one leaf
+   * = one banknote, GDD §13.4). Only the first `tree.leafCount` slots of the
+   * pre-generated pool are emitted + the vertex count is set so the draw call
+   * renders exactly that many. Mirrors Canvas's _renderLeaves + the SVG
+   * renderer. Winter-bare short-circuits upstream (caller skips this when
+   * seasonalAppearance === 'winter-bare'). */
   private _buildLeafBuffer(
     gl: WebGLRenderingContext,
     layout: TreeLayout,
@@ -267,10 +271,12 @@ export class WebGlTreeRenderer implements TreeRenderer {
   ): WebGLBuffer | null {
     const [r, g, b] = hexToRgb01(seasonalFoliageColorHex(tree.seasonalAppearance));
     const data: number[] = [];
-    for (const slot of layout.leafSlots) {
+    const leafCount = Math.min(layout.leafSlots.length, Math.max(0, tree.leafCount));
+    for (let i = 0; i < leafCount; i++) {
+      const slot = layout.leafSlots[i]!;
       data.push(pxToClip(slot.x, this._width), pxToClipY(slot.y, this._height), r, g, b);
     }
-    this._leafVertexCount = layout.leafSlots.length;
+    this._leafVertexCount = leafCount;
     return this._uploadBuffer(gl, new Float32Array(data));
   }
 

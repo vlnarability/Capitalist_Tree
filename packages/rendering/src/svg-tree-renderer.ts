@@ -191,12 +191,16 @@ export class SvgTreeRenderer implements TreeRenderer {
       );
     }
 
-    // Leaves — winter-bare trees have no foliage (matches the canvas's
-    // seasonalCanopyFactor=0 for winter). Each leaf is a <circle> colored by
-    // the seasonal foliage color, sized by currency tier × jitter.
+    // Leaves — winter-bare (deciduous dormancy) trees have no foliage at all.
+    // Otherwise draw exactly `tree.leafCount` leaves (one leaf = one banknote,
+    // GDD §13.4): the layout pre-generates a fixed slot pool + we draw the first
+    // `leafCount` of them, so the SVG count always matches the sim's stated
+    // count. (Canvas does the same; WebGL's vertex buffer mirrors this.)
     if (tree.seasonalAppearance !== 'winter-bare') {
       const foliageColor = seasonalFoliageColorHex(tree.seasonalAppearance);
-      for (const slot of layout.leafSlots) {
+      const leafCount = Math.min(layout.leafSlots.length, Math.max(0, tree.leafCount));
+      for (let i = 0; i < leafCount; i++) {
+        const slot = layout.leafSlots[i]!;
         const r = leafSizeForTier(slot.tier) * slot.sizeJitter;
         if (!(r > 0)) continue; // Defensive — skip degenerate slots.
         parts.push(

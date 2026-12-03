@@ -1335,6 +1335,167 @@ describe('CanvasTreeRenderer — multi-frame animation', () => {
 });
 
 // ----------------------------------------------------------------------------
+// Per-leaf visibility + clickability contract (Q5.2-fix: leafCount is
+// authoritative — "if it says 20 leaves, I should see 20 + click all 20").
+//
+// The layout pre-generates a fixed slot pool (PROVISIONAL_RENDER_MAX_LEAF_SLOTS
+// = 256); each render draws exactly the first `tree.leafCount` of them. So the
+// visible ellipse count, the cachedActiveLeafCount, and the hit-testable slot
+// count must all equal `tree.leafCount` (clamped to the pool ceiling for
+// absurdly large counts; 0 for winter-bare / leafCount 0).
+// ----------------------------------------------------------------------------
+describe('CanvasTreeRenderer — every leaf is visible + clickable (leafCount contract)', () => {
+  /** TreeRenderData with an explicit currentLeaves (= leafCount), summer, healthy. */
+  function treeWithLeaves(currentLeaves: number): TreeRenderData {
+    return buildTreeRenderData(
+      baseTree({
+        foliage: {
+          currentLeaves,
+          leafCapacity: Math.max(currentLeaves, 2050),
+          activeLeafArea: 5,
+          seasonalCondition: 1,
+          leafGrowthProgress: 0,
+        },
+      }),
+      { season: 'summer' },
+    );
+  }
+
+  it('draws exactly `leafCount` ellipses + exposes that count as cachedActiveLeafCount', () => {
+    const canvas = createMockCanvas(600, 480);
+    const r = new CanvasTreeRenderer({ canvas });
+    const tree = treeWithLeaves(20);
+    r.render(tree, summerMiddayEnv(), 16);
+    const calls = canvas._mockContext.calls;
+    const ellipseCount = calls.filter((c) => c.op === 'ellipse').length;
+    expect(ellipseCount).toBe(20); // visible count == stated count
+    expect(r.cachedActiveLeafCount).toBe(20); // clickable count == stated count
+    r.dispose();
+  });
+
+  it('draws 0 ellipses when leafCount is 0 (empty canopy)', () => {
+    const canvas = createMockCanvas(600, 480);
+    const r = new CanvasTreeRenderer({ canvas });
+    r.render(treeWithLeaves(0), summerMiddayEnv(), 16);
+    const calls = canvas._mockContext.calls;
+    expect(calls.filter((c) => c.op === 'ellipse').length).toBe(0);
+    expect(r.cachedActiveLeafCount).toBe(0);
+    r.dispose();
+  });
+
+  it('clamps the drawn count to the slot-pool ceiling when leafCount exceeds it', () => {
+    // leafCapacity ceiling in content is 200; the pool is 256. A leafCount above
+    // the pool draws exactly the pool size (every slot used), not more.
+    const canvas = createMockCanvas(600, 480);
+    const r = new CanvasTreeRenderer({ canvas });
+    r.render(treeWithLeaves(1000), summerMiddayEnv(), 16);
+    const calls = canvas._mockContext.calls;
+    const ellipseCount = calls.filter((c) => c.op === 'ellipse').length;
+    expect(ellipseCount).toBe(r.cachedLeafSlotCount); // pool fully saturated
+    expect(ellipseCount).toBeLessThanOrEqual(1000); // never exceeds leafCount
+    expect(r.cachedActiveLeafCount).toBe(ellipseCount);
+    r.dispose();
+  });
+
+  it('every drawn leaf position is hit-testable (visible ⟺ clickable)', () => {
+    const canvas = createMockCanvas(600, 480);
+    const r = new CanvasTreeRenderer({ canvas });
+    r.render(treeWithLeaves(20), summerMiddayEnv(), 16);
+    // Each leaf draw does a translate(slot.x + swayX, slot.y + swayY) before its
+    // ellipse. The recorded translate args are the drawn leaf positions.
+    const calls = canvas._mockContext.calls;
+    const translates = calls.filter((c) => c.op === 'translate');
+    expect(translates.length).toBe(20); // one translate per drawn leaf
+    let hitCount = 0;
+    for (const c of translates) {
+      const [x, y] = c.args as [number, number];
+      if (r.hitTestLeaf(x, y)) hitCount++;
+    }
+    // Every drawn leaf must be clickable — no orphan ellipses, no blind slots.
+    expect(hitCount).toBe(20);
+    r.dispose();
+  });
+
+  it('growing leaves reveals new slots without shuffling existing positions', () => {
+    // Positions are LCG-deterministic per STRUCTURAL signature (which excludes
+    // leafCount), so adding a leaf just reveals the next pre-generated slot —
+    // the first 20 slots keep their positions when the count rises to 21.
+    // Both renders use frameTimeMs=0 so _timeAccumMs stays 0 + the per-slot sway
+    // offset (a pure function of phaseOffset) is identical across renders —
+    // translate equality then implies underlying slot-position equality.
+    const canvas = createMockCanvas(600, 480);
+    const r = new CanvasTreeRenderer({ canvas });
+    r.render(treeWithLeaves(20), summerMiddayEnv(), 0);
+    const afterFirst = canvas._mockContext.calls.length;
+    const first20 = canvas._mockContext.calls
+      .slice(0, afterFirst)
+      .filter((c) => c.op === 'translate')
+      .map((c) => `${(c.args as number[])[0].toFixed(2)},${(c.args as number[])[1].toFixed(2)}`);
+    r.render(treeWithLeaves(21), summerMiddayEnv(), 0);
+    const secondCalls = canvas._mockContext.calls.slice(afterFirst);
+    const first21 = secondCalls
+      .filter((c) => c.op === 'translate')
+      .map((c) => `${(c.args as number[])[0].toFixed(2)},${(c.args as number[])[1].toFixed(2)}`);
+    expect(first21.length).toBe(21);
+    // The first 20 positions are unchanged — growing a leaf reveals slot 21
+    // without moving the existing 20 (click targets stay put as the canopy fills).
+    expect(first21.slice(0, 20)).toEqual(first20);
+    r.dispose();
+  });
+
+  it('stress yellows leaves but does NOT reduce the visible/clickable count', () => {
+    // A stressed tree still shows every leaf (just tinted) — stress is
+    // communicated by colour, not by hiding money-leaves the player owns.
+    const canvas = createMockCanvas(600, 480);
+    const r = new CanvasTreeRenderer({ canvas });
+    const stressedTree = buildTreeRenderData(
+      baseTree({
+        stress: 0.9, // foliageCondition = 0.1 → heavily stressed
+        foliage: {
+          currentLeaves: 20,
+          leafCapacity: 2050,
+          activeLeafArea: 5,
+          seasonalCondition: 1,
+          leafGrowthProgress: 0,
+        },
+      }),
+      { season: 'summer' },
+    );
+    r.render(stressedTree, summerMiddayEnv(), 16);
+    const calls = canvas._mockContext.calls;
+    expect(calls.filter((c) => c.op === 'ellipse').length).toBe(20);
+    expect(r.cachedActiveLeafCount).toBe(20);
+    r.dispose();
+  });
+
+  it('winter-bare draws 0 leaves even if leafCount > 0 (deciduous dormancy safety net)', () => {
+    // The sim drops currentLeaves to ~0 for winter-bare species, so leafCount is
+    // already ~0 in production. This guard covers inconsistent fixtures + keeps
+    // the silhouette unambiguously bare.
+    const canvas = createMockCanvas(600, 480);
+    const r = new CanvasTreeRenderer({ canvas });
+    const winterTree = buildTreeRenderData(
+      baseTree({
+        foliage: {
+          currentLeaves: 20,
+          leafCapacity: 2050,
+          activeLeafArea: 5,
+          seasonalCondition: 1,
+          leafGrowthProgress: 0,
+        },
+      }),
+      { season: 'winter' },
+    );
+    expect(winterTree.seasonalAppearance).toBe('winter-bare');
+    r.render(winterTree, summerMiddayEnv(), 16);
+    const calls = canvas._mockContext.calls;
+    expect(calls.filter((c) => c.op === 'ellipse').length).toBe(0);
+    expect(r.cachedActiveLeafCount).toBe(0);
+    r.dispose();
+  });
+});
+
+// ----------------------------------------------------------------------------
 // Per-leaf hit testing (hitTestLeaf — P4d-leaf-targeting / GDD §5.4).
 //
 // The renderer caches the active leaf-slot layout each render; hitTestLeaf

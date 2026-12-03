@@ -309,26 +309,11 @@ function leafSizeForTier(tier: number): number {
 // ============================================================================
 // Seasonal helpers.
 // ============================================================================
-
-/**
- * Seasonal canopy-density multiplier. Drives how many of the cached leaf
- * slots are active this frame. Spring draws ~60% of slots (budding); summer
- * draws 100%; autumn draws ~50% (senescence thinning); winter draws 0% for
- * deciduous species (P1 White Oak). Evergreens (P6+) will use a different
- * table — for P4b the deciduous table is the only one shipped.
- */
-function seasonalCanopyFactor(seasonal: SeasonalAppearance): number {
-  switch (seasonal) {
-    case 'spring-buds':
-      return 0.6;
-    case 'summer-green':
-      return 1.0;
-    case 'autumn-color':
-      return 0.5;
-    case 'winter-bare':
-      return 0.0;
-  }
-}
+// (The seasonal canopy-DENSITY multiplier that used to live here was removed:
+// it double-counted the seasonal drop the sim already applies to currentLeaves
+// — leafCount is now the authoritative visible+clickable count. Winter-bare is
+// the one seasonal state that still forces 0 leaves, handled inline in
+// _renderLeaves. Evergreens (P6+) never hit 'winter-bare'.)
 
 /** Foliage base colour for a seasonal appearance (used for leaf tinting). */
 function seasonalFoliageColor(seasonal: SeasonalAppearance): string {
@@ -552,6 +537,17 @@ export class CanvasTreeRenderer implements TreeRenderer {
   /** Number of leaf slots in the cached layout (0 if no render yet). */
   get cachedLeafSlotCount(): number {
     return this._cachedStructure?.leafSlots.length ?? 0;
+  }
+  /**
+   * Number of leaves actually drawn (and thus hit-testable) in the last render
+   * pass — the first `cachedActiveLeafCount` slots of the cached layout. Equals
+   * `min(cachedLeafSlotCount, tree.leafCount)` for a non-winter-bare living
+   * tree, or 0 for a stump / winter-bare canopy / leafCount 0. Exposed so the
+   * React layer can report the clickable-leaf count (a11y: "20 leaves on the
+   * tree, all selectable") + so tests can assert the visible == stated count.
+   */
+  get cachedActiveLeafCount(): number {
+    return this._cachedActiveLeafCount;
   }
   /** True if the cached layout is a stump (dead tree). */
   get cachedIsStump(): boolean {
@@ -977,25 +973,28 @@ export class CanvasTreeRenderer implements TreeRenderer {
     env: EnvironmentRenderData,
   ): void {
     const seasonal = tree.seasonalAppearance;
-    const canopyFactor = seasonalCanopyFactor(seasonal);
-    if (canopyFactor <= 0) return; // Winter-bare: no leaves.
 
-    // Density from foliageDensity (defensive clamp).
-    const density = Math.min(1, Math.max(0, tree.foliageDensity));
-    const condition = Math.min(1, Math.max(0, tree.foliageCondition));
-
-    // Active leaf count = round(slots × canopyFactor × density × conditionFactor)
-    // conditionFactor reduces visible leaves when stressed (stressed leaves
-    // are sparse / yellowing). Below STRESSED threshold, reduce to 70%; below
-    // 0.1, reduce to 30%.
-    let conditionFactor = 1.0;
-    if (condition < PROVISIONAL_RENDER_FOLIAGE_STRESSED_THRESHOLD) {
-      conditionFactor = 0.3 + 0.4 * (condition / PROVISIONAL_RENDER_FOLIAGE_STRESSED_THRESHOLD);
+    // Winter-bare (deciduous dormancy): no foliage at all. The sim drops
+    // currentLeaves to ~0 for winter-bare species anyway, so leafCount is
+    // already ~0 — this guard is a safety net for inconsistent fixtures + keeps
+    // the silhouette unambiguously bare. Evergreens never hit 'winter-bare'.
+    if (seasonal === 'winter-bare') {
+      this._cachedActiveLeafCount = 0;
+      return;
     }
-    const activeCount = Math.round(struct.leafSlots.length * canopyFactor * density * conditionFactor);
+
+    // Active leaf count = tree.leafCount (one leaf = one banknote, GDD §13.4),
+    // clamped to the pre-generated slot pool. The sim's currentLeaves already
+    // reflects seasonalCondition + stress, so leafCount is the authoritative
+    // count — the player sees exactly as many leaves as the sim says the tree
+    // has, and every one is hit-testable. foliageDensity / canopyFactor /
+    // conditionFactor no longer shrink the COUNT (they double-counted the
+    // seasonal drop the sim already applied); stress is still communicated via
+    // the yellowing tint below.
+    const activeCount = Math.min(struct.leafSlots.length, Math.max(0, tree.leafCount));
     // Cache the active count so hitTestLeaf() can test exactly the slots that
     // are currently drawn (the first `activeCount` of the cached layout).
-    // Updated every render pass — includes 0 (winter-bare / dead canopy).
+    // Updated every render pass — includes 0 (winter-bare / leafCount 0).
     this._cachedActiveLeafCount = activeCount;
     if (activeCount <= 0) return;
 
@@ -1005,6 +1004,9 @@ export class CanvasTreeRenderer implements TreeRenderer {
     const seasonalColor = seasonalFoliageColor(seasonal);
 
     // Stress tint: blend toward stressed tint when condition < STRESSED.
+    // This yellows the leaves WITHOUT hiding them — the count stays leafCount;
+    // the player still sees + can click every leaf, just discoloured.
+    const condition = Math.min(1, Math.max(0, tree.foliageCondition));
     const stressT = condition < PROVISIONAL_RENDER_FOLIAGE_HEALTHY_THRESHOLD
       ? 1 - condition / Math.max(0.01, PROVISIONAL_RENDER_FOLIAGE_HEALTHY_THRESHOLD)
       : 0;
