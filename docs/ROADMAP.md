@@ -776,10 +776,37 @@ work. Ordered by dependency/risk.
       time / no-throw across the full 0→1 pollution × day-phase range).
       rendering typecheck ✓; rendering suite 176/176 ✓ (was 168); web
       tree/dashboard/common suite 121/121 ✓.
-- [ ] **W92** Tier 2 cosmetic line — environment/background skins (Q4.1:
+- [x] **W92** Tier 2 cosmetic line — environment/background skins (Q4.1:
       time-of-day moods + biome backdrops), then tree skins. Reuses the W67
       catalog infra. Deferred Phase 4 cosmetics stay gated on commercial release
-      (Q4.2); extra save slots tied to payment forbidden (Q4.3).
+      (Q4.2); extra save slots tied to payment forbidden (Q4.3). **DONE
+      2026-12-03 — environment skins shipped** (the first half of the line):
+      `EnvironmentSkin` descriptor + `ENVIRONMENT_SKINS` registry (6 skins:
+      Classic default + Golden Hour / Twilight mood overrides + Misty Mountains
+      / Desert Dunes / Northern Lights biome backdrops) +
+      `resolveEnvironmentSkin` / `resolveFlatSkyColor` resolvers in a new
+      `packages/rendering/src/environment-skins.ts` (mirrors `currency-visuals`).
+      Catalog Pack 4 (`pack:environment-skins`) registered 6 entries with a new
+      `CosmeticAssets.environmentSkinId` asset ref; Classic is `unlock:default`,
+      the rest `unlock:free` (no storefront — Q4.2 paid cosmetics gate on
+      commercial release). All three renderers consume the skin: Canvas
+      `_renderSky` applies per-phase sky-anchor overrides (gradient stops) +
+      a new `_renderBackdrop` draws mountains/dunes/aurora silhouettes (z-order
+      sky → backdrop → sun → smokestacks → ground → tree); SVG resolves a flat
+      sky fill via `resolveFlatSkyColor` + draws a mountains/dunes `<path>`;
+      WebGL resolves the flat clear colour. `setEnvironmentSkin` hot-swaps at
+      runtime. Web wiring: `TreeViewProps.environmentSkin` + TreeView rAF
+      hot-swap + `page.tsx` resolves `ui.cosmetic.selections.environment` →
+      catalog entry → `environmentSkinId` → skin (mirrors the currency path).
+      The existing `CosmeticCatalogPanel` lists the new category automatically
+      (it iterates `ALL_COSMETIC_CATEGORIES`). Tree-skin palette application
+      (Pack 3) remains a future increment (catalog entries + selection already
+      ship; the renderer reads `treeSkinId` later). Tests: environment-skins
+      10 ✓, catalog cross-ref (every env entry → real skin, no orphans) ✓,
+      canvas sky-override + backdrop (mountains/dunes/aurora night-only) ✓,
+      SVG sky-override + backdrop ✓, WebGL skin applied ✓, store selection ✓.
+      rendering 208 ✓, web 598 ✓ (3 pre-existing TreeView aria-label failures
+      unrelated — Q12.3 stale tests).
 
 ---
 
@@ -796,6 +823,36 @@ B/C/D/E is depth/polish/implementation, not gating.
 
 ## Changelog
 
+- 2026-12-03 — **W92 (Q4.1)** environment/background skins — the first half of
+  the Tier 2 cosmetic line. New `EnvironmentSkin` descriptor + 6-skin registry
+  (Classic default + Golden Hour / Twilight mood overrides + Misty Mountains /
+  Desert Dunes / Northern Lights biome backdrops) + resolvers in
+  `packages/rendering/src/environment-skins.ts`. Catalog Pack 4
+  (`pack:environment-skins`) registered with a new
+  `CosmeticAssets.environmentSkinId` asset ref (Classic `unlock:default`, rest
+  `unlock:free` — no storefront; Q4.2 paid cosmetics gate on commercial
+  release). All three renderers consume the skin: Canvas applies per-phase
+  sky-anchor overrides (gradient stops) + draws a mountains/dunes/aurora
+  backdrop silhouette (`_renderBackdrop`, z-order sky → backdrop → sun →
+  smokestacks → ground → tree); SVG resolves a flat sky fill + backdrop path;
+  WebGL resolves the flat clear colour. `setEnvironmentSkin` hot-swaps at
+  runtime. Web wiring via `TreeViewProps.environmentSkin` + `page.tsx` resolves
+  `ui.cosmetic.selections.environment` → skin (mirrors the currency path); the
+  existing `CosmeticCatalogPanel` lists the new category automatically. Tree-skin
+  palette application (Pack 3) remains a future increment. rendering 208 ✓, web
+  598 ✓ (3 pre-existing Q12.3 aria-label failures unrelated).
+- 2026-12-03 — **leafCount authoritative** (every leaf visible + clickable).
+  `buildTreeLayout` was generating `round(120 × foliageDensity)` slots + the
+  Canvas renderer then drew `round(slots × canopyFactor × density ×
+  conditionFactor)` of them — density applied twice, fully decoupled from
+  `tree.leafCount`. A "20 leaves" tree could draw ~5. Fix: layout generates a
+  fixed pool of `PROVISIONAL_RENDER_MAX_LEAF_SLOTS` (256, > max content
+  leafCapacity of 200); each backend draws exactly the first `tree.leafCount`
+  of them. Positions stay cache-stable (leafCount is NOT in the structural
+  signature → the LCG seed + every slot's position is fixed as leaves
+  grow/drop). Exposed `renderer.cachedActiveLeafCount` (== drawn == clickable).
+  Palm fronds fixed at the biological 14 (silhouette stems, not money-leaves).
+  Rendering 185→208 ✓.
 - 2026-12-02 — **W91 / Q8.7** slow-release fertilizer (opt-in additive
   mechanic). The `slowReleaseFraction` field on `fertilizerCompositionSchema`
   (default 1.0, 0.3 on compost) was a STUB — `applyFertilizer` never read it.

@@ -67,6 +67,8 @@ import {
   buildTreeRenderData,
   buildEnvironmentRenderData,
   resolveCurrencyVisual,
+  resolveEnvironmentSkin,
+  getCosmeticById,
   type LeafHit,
 } from '@capitalist-tree/rendering';
 import { findSpeciesById } from '@capitalist-tree/content';
@@ -166,6 +168,22 @@ export default function HomePage(): ReactElement {
   // selection never reached the renderer (only the dev sandbox wired it).
   const selectedCurrencyId = useGameStore((s) => s.ui.selectedCurrencyId);
   const currency = resolveCurrencyVisual(selectedCurrencyId);
+
+  // W92 (Q4.1) — the selected environment cosmetic flows to the renderer. The
+  // cosmetics panel sets `ui.cosmetic.selections.environment` (a cosmetic id
+  // like `cosmetic:env-golden-hour`); this looks up the catalog entry, reads its
+  // `environmentSkinId` asset, + resolves it to an `EnvironmentSkin` that
+  // <TreeView> passes to the CanvasTreeRenderer (sky-palette mood overrides +
+  // biome backdrop silhouette). Falls back to the default (Classic) when none
+  // is selected or the id is unknown. Cosmetic-only — never reaches the sim.
+  const selectedEnvCosmeticId = useGameStore(
+    (s) => s.ui.cosmetic.selections.environment,
+  );
+  const environmentSkin = useMemo(() => {
+    if (!selectedEnvCosmeticId) return resolveEnvironmentSkin(null);
+    const entry = getCosmeticById(selectedEnvCosmeticId);
+    return resolveEnvironmentSkin(entry?.assets.environmentSkinId);
+  }, [selectedEnvCosmeticId]);
 
   // TreeView tint: derived from the tree's condition tier (Healthy/Stressed/
   // Critical/Dead). Reads `originalTree.alive` + `originalTree.stress` only.
@@ -435,6 +453,7 @@ export default function HomePage(): ReactElement {
                 tree={treeRenderData}
                 environment={environmentRenderData}
                 currency={currency}
+                environmentSkin={environmentSkin}
                 className="block w-full"
                 onHarvest={onTreeClick}
               />

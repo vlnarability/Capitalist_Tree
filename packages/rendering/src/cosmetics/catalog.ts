@@ -116,6 +116,80 @@ const PACK3_RARE_MATERIALS: readonly CosmeticDefinition[] = [
   },
 ];
 
+// ---------------------------------------------------------------------------
+// Pack 4 — Environment Skins (W92 / Q4.1 — time-of-day moods + biome backdrops).
+//
+// Cosmetic-only sky-palette overrides + biome backdrop silhouettes. Each entry's
+// `environmentSkinId` resolves (via `resolveEnvironmentSkin`) to an
+// `EnvironmentSkin` the tree-scene renderer consumes. The default skin
+// (`cosmetic:env-classic`) reproduces the launch scene exactly (`unlock:
+// 'default'` — always owned); the rest are `unlock: 'free'` (no storefront —
+// DECISIONS Q4.2 gates paid cosmetics on commercial release). The skin is
+// presentation only — it never reaches the sim (DR-3 / rule 6).
+// ---------------------------------------------------------------------------
+const PACK4_ENVIRONMENT_SKINS: readonly CosmeticDefinition[] = [
+  {
+    id: 'cosmetic:env-classic',
+    category: 'environment',
+    name: 'Classic',
+    description:
+      'The default sky + day/night cycle. No overrides, no backdrop — the launch scene as shipped.',
+    unlock: { type: 'default' },
+    assets: { environmentSkinId: 'env-skin:classic' },
+    packId: 'pack:environment-skins',
+  },
+  {
+    id: 'cosmetic:env-golden-hour',
+    category: 'environment',
+    name: 'Golden Hour',
+    description:
+      'Warm amber + rose dawn + dusk — the photographer’s golden hour. Day + night keep their default anchors.',
+    unlock: { type: 'free', packId: 'pack:environment-skins' },
+    assets: { environmentSkinId: 'env-skin:golden-hour' },
+    packId: 'pack:environment-skins',
+  },
+  {
+    id: 'cosmetic:env-twilight',
+    category: 'environment',
+    name: 'Twilight',
+    description:
+      'Deep indigo + violet dusk + night for a cooler, later-evening mood. Dawn + day stay warm.',
+    unlock: { type: 'free', packId: 'pack:environment-skins' },
+    assets: { environmentSkinId: 'env-skin:twilight' },
+    packId: 'pack:environment-skins',
+  },
+  {
+    id: 'cosmetic:env-misty-mountains',
+    category: 'environment',
+    name: 'Misty Mountains',
+    description:
+      'Layered alpine peaks along the horizon in cool blue-grey. An alpine biome backdrop.',
+    unlock: { type: 'free', packId: 'pack:environment-skins' },
+    assets: { environmentSkinId: 'env-skin:misty-mountains' },
+    packId: 'pack:environment-skins',
+  },
+  {
+    id: 'cosmetic:env-desert-dunes',
+    category: 'environment',
+    name: 'Desert Dunes',
+    description:
+      'Rolling sand curves along the horizon in warm sand tint. Pairs naturally with the date palm.',
+    unlock: { type: 'free', packId: 'pack:environment-skins' },
+    assets: { environmentSkinId: 'env-skin:desert-dunes' },
+    packId: 'pack:environment-skins',
+  },
+  {
+    id: 'cosmetic:env-northern-lights',
+    category: 'environment',
+    name: 'Northern Lights',
+    description:
+      'Translucent green-cyan aurora bands that brighten at night + fade by day. A polar biome backdrop.',
+    unlock: { type: 'free', packId: 'pack:environment-skins' },
+    assets: { environmentSkinId: 'env-skin:northern-lights' },
+    packId: 'pack:environment-skins',
+  },
+];
+
 /**
  * The full cosmetic catalog — every shipped cosmetic, flat. Add a cosmetic by
  * appending to its pack array above. Frozen so the registry is immutable at
@@ -125,6 +199,7 @@ export const COSMETIC_CATALOG: readonly CosmeticDefinition[] = Object.freeze([
   ...PACK1_PARTICLE_FLOURISHES,
   ...PACK2_FOREST_COLLECTION,
   ...PACK3_RARE_MATERIALS,
+  ...PACK4_ENVIRONMENT_SKINS,
 ]);
 
 /** All pack ids in the catalog (display order). */
@@ -132,4 +207,5 @@ export const COSMETIC_PACK_IDS: readonly string[] = Object.freeze([
   'pack:particle-flourishes',
   'pack:forest-collection',
   'pack:rare-materials',
+  'pack:environment-skins',
 ]);

@@ -56,6 +56,11 @@ import type {
   LeafHit,
 } from './types.js';
 import { getDefaultCurrencyVisual } from './currency-visuals.js';
+import {
+  getDefaultEnvironmentSkin,
+  skinSkyColor,
+} from './environment-skins.js';
+import type { EnvironmentSkin, SkyPhase } from './environment-skins.js';
 import { buildTreeLayout, treeStructureSignature } from './tree-layout.js';
 import type { TreeLayout } from './tree-layout.js';
 import {
@@ -182,6 +187,13 @@ export interface CanvasLike {
 export interface CanvasTreeRendererOptions {
   readonly canvas: CanvasLike;
   readonly currency?: CurrencyVisual;
+  /**
+   * W92 (Q4.1) — environment/background skin: sky-palette mood overrides +
+   * biome backdrop silhouette. Cosmetic-only; defaults to the Classic skin
+   * (no overrides, no backdrop — the launch scene). Swap at runtime via
+   * `setEnvironmentSkin`. Never reaches the sim (DR-3 / rule 6).
+   */
+  readonly environmentSkin?: EnvironmentSkin;
   readonly width?: number;
   readonly height?: number;
 }
@@ -392,6 +404,9 @@ export class CanvasTreeRenderer implements TreeRenderer {
   private _height: number;
   private _disposed = false;
   private _currency: CurrencyVisual;
+  // W92 — environment skin driving sky-palette overrides + backdrop silhouette.
+  // Defaults to Classic (no overrides); swapped via setEnvironmentSkin().
+  private _environmentSkin: EnvironmentSkin;
 
   // Cached structure — recomputed only when the structural signature changes.
   private _cachedStructure: TreeLayout | null = null;
@@ -430,6 +445,7 @@ export class CanvasTreeRenderer implements TreeRenderer {
     if (this._canvas.height === 0) this._canvas.height = this._height;
 
     this._currency = options.currency ?? getDefaultCurrencyVisual();
+    this._environmentSkin = options.environmentSkin ?? getDefaultEnvironmentSkin();
 
     this._rainPool = makePool(PROVISIONAL_RENDER_RAIN_PARTICLE_POOL_SIZE);
     this._snowPool = makePool(PROVISIONAL_RENDER_SNOW_PARTICLE_POOL_SIZE);
@@ -526,6 +542,10 @@ export class CanvasTreeRenderer implements TreeRenderer {
   get currency(): CurrencyVisual {
     return this._currency;
   }
+  /** The EnvironmentSkin currently driving sky palette + backdrop (W92). */
+  get environmentSkin(): EnvironmentSkin {
+    return this._environmentSkin;
+  }
   /** The cached structure signature, or null if no render has occurred. */
   get cachedSignature(): string | null {
     return this._cachedStructure?.signature ?? null;
@@ -604,6 +624,16 @@ export class CanvasTreeRenderer implements TreeRenderer {
     if (this._disposed) return;
     this._currency = c;
   }
+  /**
+   * Replace the EnvironmentSkin (W92). Useful for the cosmetics panel — the
+   * player can swap sky palette + backdrop at runtime without re-creating the
+   * renderer. The next render repaints with the new skin's overrides + backdrop.
+   * Cosmetic-only — MUST NOT modify any simulation value (DR-3 / rule 6).
+   */
+  setEnvironmentSkin(skin: EnvironmentSkin): void {
+    if (this._disposed) return;
+    this._environmentSkin = skin;
+  }
 
   // -------------------------------------------------------------------------
   // Layout — build / cache the procedural tree structure.
@@ -625,15 +655,23 @@ export class CanvasTreeRenderer implements TreeRenderer {
 
   private _renderSky(ctx: CanvasRenderingContext2D, env: EnvironmentRenderData): void {
     const tod = env.timeOfDay;
+    // Per-phase sky colours: the environment skin (W92) may override each
+    // anchor's top/bottom hex; omitted fields fall back to the renderer default
+    // (`PROVISIONAL_RENDER_SKY_*`). A skin that only warms dawn+dusk leaves the
+    // day + night anchors at the classic values, so the default day/night cycle
+    // is intact where the skin doesn't speak.
+    const skin = this._environmentSkin;
+    const skyTop = (p: SkyPhase) => skinSkyColor(skin, p, 'top');
+    const skyBottom = (p: SkyPhase) => skinSkyColor(skin, p, 'bottom');
     // Pick the two anchor phases to interpolate between.
     // Anchor order (wrapping): NIGHT(0) → DAWN(0.25) → DAY(0.5) → DUSK(0.75) → NIGHT(1.0)
     const phases: ReadonlyArray<{ tod: number; top: string; bottom: string }> = [
-      { tod: PROVISIONAL_RENDER_DAY_PHASE_NIGHT_TOD, top: PROVISIONAL_RENDER_SKY_NIGHT_TOP, bottom: PROVISIONAL_RENDER_SKY_NIGHT_BOTTOM },
-      { tod: PROVISIONAL_RENDER_DAY_PHASE_DAWN_TOD, top: PROVISIONAL_RENDER_SKY_DAWN_TOP, bottom: PROVISIONAL_RENDER_SKY_DAWN_BOTTOM },
-      { tod: PROVISIONAL_RENDER_DAY_PHASE_DAY_TOD, top: PROVISIONAL_RENDER_SKY_DAY_TOP, bottom: PROVISIONAL_RENDER_SKY_DAY_BOTTOM },
-      { tod: PROVISIONAL_RENDER_DAY_PHASE_DUSK_TOD, top: PROVISIONAL_RENDER_SKY_DUSK_TOP, bottom: PROVISIONAL_RENDER_SKY_DUSK_BOTTOM },
+      { tod: PROVISIONAL_RENDER_DAY_PHASE_NIGHT_TOD, top: skyTop('night') ?? PROVISIONAL_RENDER_SKY_NIGHT_TOP, bottom: skyBottom('night') ?? PROVISIONAL_RENDER_SKY_NIGHT_BOTTOM },
+      { tod: PROVISIONAL_RENDER_DAY_PHASE_DAWN_TOD, top: skyTop('dawn') ?? PROVISIONAL_RENDER_SKY_DAWN_TOP, bottom: skyBottom('dawn') ?? PROVISIONAL_RENDER_SKY_DAWN_BOTTOM },
+      { tod: PROVISIONAL_RENDER_DAY_PHASE_DAY_TOD, top: skyTop('day') ?? PROVISIONAL_RENDER_SKY_DAY_TOP, bottom: skyBottom('day') ?? PROVISIONAL_RENDER_SKY_DAY_BOTTOM },
+      { tod: PROVISIONAL_RENDER_DAY_PHASE_DUSK_TOD, top: skyTop('dusk') ?? PROVISIONAL_RENDER_SKY_DUSK_TOP, bottom: skyBottom('dusk') ?? PROVISIONAL_RENDER_SKY_DUSK_BOTTOM },
       // Wrap: dusk → next-night.
-      { tod: 1.0, top: PROVISIONAL_RENDER_SKY_NIGHT_TOP, bottom: PROVISIONAL_RENDER_SKY_NIGHT_BOTTOM },
+      { tod: 1.0, top: skyTop('night') ?? PROVISIONAL_RENDER_SKY_NIGHT_TOP, bottom: skyBottom('night') ?? PROVISIONAL_RENDER_SKY_NIGHT_BOTTOM },
     ];
     // Find the segment tod falls into.
     let a = phases[0]!;
@@ -660,10 +698,16 @@ export class CanvasTreeRenderer implements TreeRenderer {
     ctx.fillRect(0, 0, this._width, this._height);
     ctx.restore();
 
-    // Sun disk (Q5.2) — painted over the sky gradient but under the cloud
-    // overlay so clouds occlude it. Arcs across the sky with timeOfDay (rise
-    // at dawn, peak at noon, set at dusk, absent at night) + dims/reddens with
-    // pollutionLevel.
+    // Backdrop silhouette (W92) — biome backdrop painted over the sky gradient
+    // but under the sun + clouds: distant mountains/dunes along the horizon, or
+    // a faint aurora in the upper sky. Drawn before the sun so the sun (when
+    // present at dawn/dusk) sits in front of the horizon silhouette.
+    this._renderBackdrop(ctx, env);
+
+    // Sun disk (Q5.2) — painted over the sky gradient + backdrop but under the
+    // cloud overlay so clouds occlude it. Arcs across the sky with timeOfDay
+    // (rise at dawn, peak at noon, set at dusk, absent at night) + dims/reddens
+    // with pollutionLevel.
     this._renderSun(ctx, env);
 
     // Cloud overlay: alpha by weatherIntensity for cloudy / rainy / stormy.
@@ -687,6 +731,157 @@ export class CanvasTreeRenderer implements TreeRenderer {
       condition === 'heavy-rain' ||
       condition === 'severe-storm'
     );
+  }
+
+  // -------------------------------------------------------------------------
+  // Backdrop silhouette (W92 — biome backdrops, Q4.1).
+  //
+  // Drawn inside _renderSky between the gradient + the sun, so it sits over the
+  // sky but behind the sun + clouds + (further) the smokestacks / ground / tree.
+  // The kind comes from the active EnvironmentSkin (`this._environmentSkin`):
+  //   - 'mountains' — layered triangular peaks along the horizon (alpine biome).
+  //   - 'dunes'     — rolling sand curves along the horizon (arid biome).
+  //   - 'aurora'    — translucent vertical light bands in the upper sky (polar
+  //                   biome); brightens at night (brightness from the lighting
+  //                   curve), fades by day so it doesn't clash with the blue sky.
+  //   - 'none'      — no backdrop (Classic skin / default).
+  // Deterministic geometry (no Math.random) so the silhouette is cache-stable
+  // frame-to-frame; peaks/curves are a pure function of (width, height, index).
+  // -------------------------------------------------------------------------
+
+  private _renderBackdrop(ctx: CanvasRenderingContext2D, env: EnvironmentRenderData): void {
+    const kind = this._environmentSkin.backdrop;
+    if (kind === 'none') return;
+
+    // Horizon = top of the ground band. Backdrop peaks/curves sit just above it.
+    const horizonY = this._height * (1 - PROVISIONAL_RENDER_GROUND_HEIGHT_FRACTION);
+    const w = this._width;
+
+    if (kind === 'mountains') {
+      this._renderMountainBackdrop(ctx, w, horizonY);
+    } else if (kind === 'dunes') {
+      this._renderDuneBackdrop(ctx, w, horizonY);
+    } else if (kind === 'aurora') {
+      this._renderAuroraBackdrop(ctx, env, w, horizonY);
+    }
+  }
+
+  /** Layered triangular mountain peaks along the horizon (alpine biome). */
+  private _renderMountainBackdrop(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    horizonY: number,
+  ): void {
+    const tint = this._environmentSkin.backdropTint ?? '#6a7a8c';
+    // Two layers: a back ridge (lighter, taller) + a front ridge (darker,
+    // shorter) for depth. Peaks are evenly spaced with deterministic heights
+    // (a pure function of index) so the silhouette is stable frame-to-frame.
+    const layers: ReadonlyArray<{ peakCount: number; height: number; alpha: number }> = [
+      { peakCount: 5, height: this._height * 0.22, alpha: 0.45 },
+      { peakCount: 7, height: this._height * 0.14, alpha: 0.7 },
+    ];
+    for (const layer of layers) {
+      ctx.save();
+      ctx.globalAlpha = layer.alpha;
+      ctx.fillStyle = tint;
+      ctx.beginPath();
+      ctx.moveTo(0, horizonY);
+      const step = w / layer.peakCount;
+      for (let i = 0; i <= layer.peakCount; i++) {
+        // Alternating peak/valley height — deterministic via a sine so no rng.
+        const peakFactor = 0.55 + 0.45 * Math.sin(i * 1.7 + layer.peakCount);
+        const px = i * step;
+        const py = horizonY - layer.height * peakFactor;
+        ctx.lineTo(px, py);
+      }
+      ctx.lineTo(w, horizonY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  /** Rolling sand-dune curves along the horizon (arid biome). */
+  private _renderDuneBackdrop(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    horizonY: number,
+  ): void {
+    const tint = this._environmentSkin.backdropTint ?? '#c9a76a';
+    ctx.save();
+    ctx.globalAlpha = 0.7;
+    ctx.fillStyle = tint;
+    ctx.beginPath();
+    ctx.moveTo(0, horizonY);
+    // Smooth rolling dunes: a sum of two sines across the width, sampled at a
+    // fixed resolution. Deterministic (no rng) → stable silhouette.
+    const samples = 32;
+    for (let i = 0; i <= samples; i++) {
+      const x = (i / samples) * w;
+      const y =
+        horizonY -
+        this._height * 0.07 * (0.5 + 0.5 * Math.sin((x / w) * Math.PI * 3)) -
+        this._height * 0.04 * (0.5 + 0.5 * Math.sin((x / w) * Math.PI * 5 + 1.2));
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(w, horizonY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /**
+   * Translucent vertical aurora bands in the upper sky (polar biome).
+   * Brightens at night (low brightness) + fades by day so it doesn't clash
+   * with the daytime sky. Each band is a soft vertical gradient streak.
+   */
+  private _renderAuroraBackdrop(
+    ctx: CanvasRenderingContext2D,
+    env: EnvironmentRenderData,
+    w: number,
+    horizonY: number,
+  ): void {
+    // Day/night brightness (mirrors _brightnessForTimeOfDay): 1 at noon, ~0.7 at
+    // night. Aurora visibility ramps up as the sky darkens — invisible by day,
+    // vivid by night. nightAlpha is the peak opacity at full dark.
+    const brightness = this._brightnessForTimeOfDay(env.timeOfDay);
+    const nightAlpha = Math.max(0, 1 - brightness); // 0 by day, ~0.3 at midnight
+    if (nightAlpha <= 0.01) return;
+    const tint = this._environmentSkin.backdropTint ?? '#4dffa0';
+    // 4 vertical bands spread across the upper sky (above the horizon), each a
+    // soft left-right gradient streak. Deterministic positions (no rng).
+    const bandCount = 4;
+    const topY = this._height * 0.05;
+    const bandHeight = horizonY - topY;
+    for (let i = 0; i < bandCount; i++) {
+      const cx = ((i + 0.5) / bandCount) * w;
+      const bandW = w / bandCount;
+      const grad = ctx.createLinearGradient(cx - bandW / 2, 0, cx + bandW / 2, 0);
+      // Fade in/out horizontally so the band reads as a soft streak, not a bar.
+      grad.addColorStop(0, this._withAlpha(tint, 0));
+      grad.addColorStop(0.5, this._withAlpha(tint, nightAlpha * 0.5));
+      grad.addColorStop(1, this._withAlpha(tint, 0));
+      ctx.save();
+      ctx.fillStyle = grad;
+      // Slight vertical taper (taller in the centre) via a path.
+      ctx.beginPath();
+      ctx.moveTo(cx - bandW / 2, horizonY);
+      ctx.quadraticCurveTo(cx, topY, cx + bandW / 2, horizonY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  /** Convert a #rrggbb hex + 0..1 alpha into an `rgba(r,g,b,a)` string. */
+  private _withAlpha(hex: string, alpha: number): string {
+    const m = /^#([0-9a-fA-F]{6})$/.exec(hex);
+    if (!m) return `rgba(77,255,160,${alpha})`; // fallback to the aurora default
+    const n = parseInt(m[1]!, 16);
+    const r = (n >> 16) & 0xff;
+    const g = (n >> 8) & 0xff;
+    const b = n & 0xff;
+    return `rgba(${r},${g},${b},${alpha})`;
   }
 
   // -------------------------------------------------------------------------

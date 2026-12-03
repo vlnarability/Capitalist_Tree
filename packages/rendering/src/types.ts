@@ -17,6 +17,7 @@
  * renderer would be redundant work each frame (TDD §17 — efficient UI updates).
  */
 import type { Season, WeatherCondition, TreeDamageState } from '@capitalist-tree/shared';
+import type { EnvironmentSkin } from './environment-skins.js';
 
 // ============================================================================
 // TreeRenderData (TDD §15.1, GDD §13.4).
@@ -366,6 +367,13 @@ export interface TreeViewProps {
   readonly environment: EnvironmentRenderData;
   /** Cosmetic currency visual. Defaults to leaf-dollar in P4d. */
   readonly currency?: CurrencyVisual;
+  /**
+   * W92 (Q4.1) — cosmetic environment/background skin: sky-palette mood
+   * overrides + biome backdrop silhouette. Defaults to Classic (the launch
+   * scene). Swap via the cosmetics panel; the renderer repaints next frame.
+   * Presentation only — never reaches the sim (DR-3 / rule 6).
+   */
+  readonly environmentSkin?: EnvironmentSkin;
   /** Viewport width (px). P4d default: 600. */
   readonly width?: number;
   /** Viewport height (px). P4d default: 480. */

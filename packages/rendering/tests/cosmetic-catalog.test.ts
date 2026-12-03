@@ -22,7 +22,9 @@ import {
   selectedCosmetic,
   defaultCosmeticState,
   findCurrencyVisual,
+  findEnvironmentSkin,
   ALL_CURRENCY_VISUALS,
+  ENVIRONMENT_SKINS,
 } from '../src/index.js';
 import { getSoundById, SOUNDS } from '@capitalist-tree/content';
 import type { CosmeticState } from '../src/index.js';
@@ -33,16 +35,18 @@ import type { CosmeticState } from '../src/index.js';
 const VALID_BURST_TYPES = new Set(['leaf-fall', 'coin-shower', 'confetti']);
 
 describe('W67 — cosmetic catalog registry', () => {
-  it('ships the three packs (particle flourishes, forest collection, rare materials)', () => {
+  it('ships the four packs (particle flourishes, forest collection, rare materials, environment skins)', () => {
     expect(COSMETIC_PACK_IDS).toEqual([
       'pack:particle-flourishes',
       'pack:forest-collection',
       'pack:rare-materials',
+      'pack:environment-skins',
     ]);
     expect(getCosmeticsByPack('pack:particle-flourishes')).toHaveLength(3);
     expect(getCosmeticsByPack('pack:forest-collection')).toHaveLength(3);
     expect(getCosmeticsByPack('pack:rare-materials')).toHaveLength(2);
-    expect(COSMETIC_CATALOG).toHaveLength(8);
+    expect(getCosmeticsByPack('pack:environment-skins')).toHaveLength(6);
+    expect(COSMETIC_CATALOG).toHaveLength(14);
   });
 
   it('every entry has a stable id, category, name, description, unlock, assets, + packId', () => {
@@ -79,8 +83,16 @@ describe('W67 — cosmetic catalog registry', () => {
       'cosmetic:tree-golden-bark',
       'cosmetic:tree-crystalline-leaves',
     ]);
+    // W92 — Pack 4 environment skins (classic default + 5 free).
+    expect(getCosmeticsByCategory('environment').map((c) => c.id)).toEqual([
+      'cosmetic:env-classic',
+      'cosmetic:env-golden-hour',
+      'cosmetic:env-twilight',
+      'cosmetic:env-misty-mountains',
+      'cosmetic:env-desert-dunes',
+      'cosmetic:env-northern-lights',
+    ]);
     // Categories with no shipped cosmetics return empty (no throw).
-    expect(getCosmeticsByCategory('environment')).toEqual([]);
     expect(getCosmeticsByCategory('decoration')).toEqual([]);
   });
 
@@ -110,6 +122,17 @@ describe('W67 — cosmetic catalog registry', () => {
       expect((c.unlock as { achievementId: string }).achievementId).toMatch(/^achievement:/);
     }
   });
+
+  it('W92 — Pack 4 (Environment Skins): classic is default-unlocked; the rest are free', () => {
+    const env = getCosmeticsByPack('pack:environment-skins');
+    expect(env).toHaveLength(6);
+    const classic = getCosmeticById('cosmetic:env-classic')!;
+    expect(classic.unlock.type).toBe('default');
+    for (const c of env.filter((c) => c.id !== 'cosmetic:env-classic')) {
+      expect(c.unlock.type, `${c.id} unlock`).toBe('free');
+      expect((c.unlock as { packId: string }).packId).toBe('pack:environment-skins');
+    }
+  });
 });
 
 describe('W67 — catalog cross-registry resolution (no dangling asset refs)', () => {
@@ -126,6 +149,26 @@ describe('W67 — catalog cross-registry resolution (no dangling asset refs)', (
       const soundId = c.assets.soundId;
       expect(soundId, `${c.id} missing soundId`).toBeDefined();
       expect(() => getSoundById(soundId!), `${c.id} → unknown ${soundId}`).not.toThrow();
+    }
+  });
+
+  it('W92 — every environment catalog entry points at a real EnvironmentSkin', () => {
+    for (const c of getCosmeticsByCategory('environment')) {
+      const skinId = c.assets.environmentSkinId;
+      expect(skinId, `${c.id} missing environmentSkinId`).toBeDefined();
+      expect(
+        findEnvironmentSkin(skinId!),
+        `${c.id} → unknown environment skin ${skinId}`,
+      ).toBeDefined();
+    }
+    // The registry ships exactly the skins the catalog references (no orphans
+    // either way): every env-skin id in the registry is referenced by a catalog
+    // entry.
+    const catalogSkinIds = new Set(
+      getCosmeticsByCategory('environment').map((c) => c.assets.environmentSkinId!),
+    );
+    for (const skin of ENVIRONMENT_SKINS) {
+      expect(catalogSkinIds.has(skin.id), `orphan skin ${skin.id}`).toBe(true);
     }
   });
 

@@ -21,6 +21,11 @@ import type {
 import { buildTreeLayout, treeStructureSignature } from './tree-layout.js';
 import type { TreeLayout } from './tree-layout.js';
 import {
+  getDefaultEnvironmentSkin,
+  resolveFlatSkyColor,
+} from './environment-skins.js';
+import type { EnvironmentSkin } from './environment-skins.js';
+import {
   seasonalFoliageColorHex,
   leafSizeForTier,
   TRUNK_COLOR,
@@ -46,6 +51,12 @@ export interface SvgTreeRendererOptions {
   readonly container: SvgContainer;
   readonly width?: number;
   readonly height?: number;
+  /**
+   * W92 (Q4.1) — environment/background skin driving the sky fill + backdrop
+   * silhouette. Cosmetic-only; defaults to Classic (default sky, no backdrop).
+   * Swap at runtime via `setEnvironmentSkin`. Never reaches the sim.
+   */
+  readonly environmentSkin?: EnvironmentSkin;
 }
 
 /**
@@ -70,11 +81,24 @@ export class SvgTreeRenderer implements TreeRenderer {
   private _disposed = false;
   private _cachedLayout: TreeLayout | null = null;
   private _cachedSignature: string | null = null;
+  // W92 — environment skin driving the sky fill + backdrop silhouette.
+  private _environmentSkin: EnvironmentSkin;
 
   constructor(options: SvgTreeRendererOptions) {
     this._container = options.container;
     this._width = options.width ?? PROVISIONAL_RENDER_CANVAS_DEFAULT_WIDTH_PX;
     this._height = options.height ?? PROVISIONAL_RENDER_CANVAS_DEFAULT_HEIGHT_PX;
+    this._environmentSkin = options.environmentSkin ?? getDefaultEnvironmentSkin();
+  }
+
+  /** Replace the EnvironmentSkin (W92); the next render repaints with it. */
+  setEnvironmentSkin(skin: EnvironmentSkin): void {
+    if (this._disposed) return;
+    this._environmentSkin = skin;
+  }
+  /** The EnvironmentSkin currently driving the sky + backdrop (W92). */
+  get environmentSkin(): EnvironmentSkin {
+    return this._environmentSkin;
   }
 
   render(
@@ -149,7 +173,7 @@ export class SvgTreeRenderer implements TreeRenderer {
    */
   private _buildSvgMarkup(
     tree: TreeRenderData,
-    _env: EnvironmentRenderData,
+    env: EnvironmentRenderData,
     layout: TreeLayout,
   ): string {
     const w = this._width;
@@ -162,8 +186,16 @@ export class SvgTreeRenderer implements TreeRenderer {
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="100%" height="100%">`,
     );
 
-    // Sky background.
-    parts.push(`<rect x="0" y="0" width="${w}" height="${h}" fill="${SKY_COLOR}"/>`);
+    // Sky background — flat fill resolved from the environment skin (W92): the
+    // skin may override the nearest day/night phase anchor's top colour, else
+    // the default SKY_COLOR. (The Canvas backend interpolates a per-phase
+    // gradient; SVG uses a single flat fill as the deferred/post-launch backend.)
+    const skyFill = resolveFlatSkyColor(this._environmentSkin, env.timeOfDay, SKY_COLOR);
+    parts.push(`<rect x="0" y="0" width="${w}" height="${h}" fill="${skyFill}"/>`);
+
+    // Backdrop silhouette (W92) — mountains/dunes along the horizon (aurora is
+    // a Canvas-only increment for now; the deferred SVG backend skips it).
+    this._pushBackdropParts(parts, layout.baseY);
 
     // Ground (from the tree's base down).
     parts.push(
@@ -218,6 +250,58 @@ export class SvgTreeRenderer implements TreeRenderer {
 
     parts.push('</svg>');
     return parts.join('');
+  }
+
+  /**
+   * Append backdrop-silhouette `<path>` parts (W92) for the active skin.
+   * Mountains = layered triangular peaks; dunes = rolling sand curves; aurora
+   * is skipped in the SVG backend (Canvas-only increment for now). Both sit on
+   * the horizon (just above the ground band), behind the tree. Deterministic
+   * geometry — a pure function of (width, horizonY, layer) so the silhouette is
+   * stable frame-to-frame (mirrors the Canvas backend's `_renderBackdrop`).
+   */
+  private _pushBackdropParts(parts: string[], horizonY: number): void {
+    const skin = this._environmentSkin;
+    const kind = skin.backdrop;
+    if (kind === 'none' || kind === 'aurora') return; // aurora: SVG skip (Canvas-only for now)
+    const w = this._width;
+    const h = this._height;
+
+    if (kind === 'mountains') {
+      const tint = skin.backdropTint ?? '#6a7a8c';
+      const layers: ReadonlyArray<{ peakCount: number; height: number; alpha: number }> = [
+        { peakCount: 5, height: h * 0.22, alpha: 0.45 },
+        { peakCount: 7, height: h * 0.14, alpha: 0.7 },
+      ];
+      for (const layer of layers) {
+        const step = w / layer.peakCount;
+        let d = `M 0 ${fmt(horizonY)}`;
+        for (let i = 0; i <= layer.peakCount; i++) {
+          const peakFactor = 0.55 + 0.45 * Math.sin(i * 1.7 + layer.peakCount);
+          const px = i * step;
+          const py = horizonY - layer.height * peakFactor;
+          d += ` L ${fmt(px)} ${fmt(py)}`;
+        }
+        d += ` L ${w} ${fmt(horizonY)} Z`;
+        parts.push(
+          `<path d="${d}" fill="${tint}" fill-opacity="${fmt(layer.alpha)}"/>`,
+        );
+      }
+    } else if (kind === 'dunes') {
+      const tint = skin.backdropTint ?? '#c9a76a';
+      const samples = 32;
+      let d = `M 0 ${fmt(horizonY)}`;
+      for (let i = 0; i <= samples; i++) {
+        const x = (i / samples) * w;
+        const y =
+          horizonY -
+          h * 0.07 * (0.5 + 0.5 * Math.sin((x / w) * Math.PI * 3)) -
+          h * 0.04 * (0.5 + 0.5 * Math.sin((x / w) * Math.PI * 5 + 1.2));
+        d += ` L ${fmt(x)} ${fmt(y)}`;
+      }
+      d += ` L ${w} ${fmt(horizonY)} Z`;
+      parts.push(`<path d="${d}" fill="${tint}" fill-opacity="0.7"/>`);
+    }
   }
 }
 

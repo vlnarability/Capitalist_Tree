@@ -64,6 +64,24 @@ export {
   resolveCurrencyVisual,
 } from './currency-visuals.js';
 
+// W92 (Q4.1) — environment/background skins: sky-palette mood overrides +
+// biome backdrop silhouettes. Pure data the renderers consume (cosmetic-only;
+// never reaches the sim). Mirrors the currency-visuals pattern.
+export {
+  ENVIRONMENT_SKINS,
+  findEnvironmentSkin,
+  getDefaultEnvironmentSkin,
+  resolveEnvironmentSkin,
+  skinSkyColor,
+  resolveFlatSkyColor,
+} from './environment-skins.js';
+export type {
+  EnvironmentSkin,
+  SkyPhase,
+  SkyPhaseOverride,
+  BackdropKind,
+} from './environment-skins.js';
+
 // TreeRenderer factory + headless implementation (TDD §15.3).
 export { createTreeRenderer } from './renderer-factory.js';
 export { HeadlessTreeRenderer } from './headless-renderer.js';

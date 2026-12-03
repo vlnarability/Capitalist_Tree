@@ -55,6 +55,7 @@ import type { ReactElement } from 'react';
 import {
   CanvasTreeRenderer,
   getDefaultCurrencyVisual,
+  getDefaultEnvironmentSkin,
 } from '@capitalist-tree/rendering';
 import type { TreeViewProps } from '@capitalist-tree/rendering';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -144,6 +145,7 @@ export function TreeView({
   tree,
   environment,
   currency,
+  environmentSkin,
   width = DEFAULT_WIDTH_PX,
   height = DEFAULT_HEIGHT_PX,
   className,
@@ -170,13 +172,14 @@ export function TreeView({
     tree: TreeViewProps['tree'];
     environment: TreeViewProps['environment'];
     currency: TreeViewProps['currency'] | undefined;
+    environmentSkin: TreeViewProps['environmentSkin'] | undefined;
     reduceMotion: boolean;
-  }>({ tree, environment, currency, reduceMotion });
+  }>({ tree, environment, currency, environmentSkin, reduceMotion });
 
   // Sync the latest-props ref every render. The rAF closure reads from this
   // ref — so it always sees the freshest values without us re-subscribing
   // (which would tear down + recreate the renderer every frame).
-  latestPropsRef.current = { tree, environment, currency, reduceMotion };
+  latestPropsRef.current = { tree, environment, currency, environmentSkin, reduceMotion };
 
   // -------------------------------------------------------------------------
   // Mount effect — create the renderer + start the rAF loop + observe resize.
@@ -192,14 +195,18 @@ export function TreeView({
     const canvas = canvasRef.current;
     if (!canvas) return; // SSR / no canvas — render() will no-op.
 
-    // Create the renderer with the current currency (or the default).
+    // Create the renderer with the current currency + environment skin (or the
+    // defaults).
     const initialCurrency =
       latestPropsRef.current.currency ?? getDefaultCurrencyVisual();
+    const initialSkin =
+      latestPropsRef.current.environmentSkin ?? getDefaultEnvironmentSkin();
     const initialSize = initialSizeRef.current;
 
     const renderer = new CanvasTreeRenderer({
       canvas,
       currency: initialCurrency,
+      environmentSkin: initialSkin,
       width: initialSize.width,
       height: initialSize.height,
     });
@@ -243,7 +250,7 @@ export function TreeView({
       const dt = Math.min(MAX_FRAME_DT_MS, now - lastFrameMsRef.current);
       lastFrameMsRef.current = now;
 
-      const { tree: t, environment: e, currency: c, reduceMotion: rm } =
+      const { tree: t, environment: e, currency: c, environmentSkin: sk, reduceMotion: rm } =
         latestPropsRef.current;
 
       // Hot-swap the currency if it changed since the last frame. Avoids
@@ -252,6 +259,12 @@ export function TreeView({
       // monetary value (TDD §15.4).
       if (c && renderer.currency.id !== c.id) {
         renderer.setCurrency(c);
+      }
+
+      // Hot-swap the environment skin if it changed (W92 — cosmetics panel
+      // pick). Cosmetic only — repaints the sky palette + backdrop next frame.
+      if (sk && renderer.environmentSkin.id !== sk.id) {
+        renderer.setEnvironmentSkin(sk);
       }
 
       // P5d (W40 / R-P5d-2): when reduced motion is requested, pass dt = 0 so
@@ -298,6 +311,16 @@ export function TreeView({
       renderer.setCurrency(currency);
     }
   }, [currency]);
+
+  // -------------------------------------------------------------------------
+  // Environment-skin prop change (W92) — hot-swap via renderer.setEnvironmentSkin().
+  // -------------------------------------------------------------------------
+  useEffect(() => {
+    const renderer = rendererRef.current;
+    if (renderer && environmentSkin) {
+      renderer.setEnvironmentSkin(environmentSkin);
+    }
+  }, [environmentSkin]);
 
   // -------------------------------------------------------------------------
   // Width / height prop change — resize the canvas backing store + renderer.

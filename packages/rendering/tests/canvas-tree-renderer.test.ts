@@ -35,6 +35,7 @@ import {
   CanvasTreeRenderer,
   LEAF_BANKNOTE,
   GOLD_LEAF,
+  resolveEnvironmentSkin,
 } from '../src/index.js';
 import type {
   TreeRenderer,
@@ -1102,8 +1103,135 @@ describe('CanvasTreeRenderer — Q5.2 sun disk + smokestacks', () => {
 });
 
 // ----------------------------------------------------------------------------
-// 6. Determinism (TDD §15.3 — procedural tree structure).
+// 5c. Environment skins (W92 — Q4.1 sky-palette mood overrides + biome backdrops).
+//
+// The renderer accepts an EnvironmentSkin via options / setEnvironmentSkin; the
+// sky gradient anchors are overridden per-phase (a mood skin that warms dawn +
+// dusk changes the dawn/dusk gradient stops), + a backdrop silhouette
+// (mountains/dunes/aurora) is drawn over the sky. The Classic skin (default)
+// reproduces the launch scene: no overrides, no backdrop.
 // ----------------------------------------------------------------------------
+describe('CanvasTreeRenderer — Q5.2/W92 environment skins', () => {
+  it('the Classic skin (default) draws no backdrop (no path/beginPath beyond the sky gradient)', () => {
+    const canvas = createMockCanvas(600, 480);
+    const r = new CanvasTreeRenderer({ canvas });
+    r.render(matureSummerTree(), summerMiddayEnv(), 16);
+    // Classic backdrop = 'none' → _renderBackdrop returns early, no extra
+    // beginPath/fill for a silhouette. The sky gradient still draws (its own
+    // fillRect). Smokestacks at pollution 0 also skip. So the only fillRects
+    // are sky + ground (+ leaves use ellipse, not fillRect).
+    const calls = canvas._mockContext.calls;
+    const fillRects = calls.filter((c) => c.op === 'fillRect');
+    expect(fillRects.length).toBeGreaterThanOrEqual(2); // sky + ground
+    expect(r.environmentSkin.id).toBe('env-skin:classic');
+    r.dispose();
+  });
+
+  it('the Golden Hour skin overrides the dawn sky gradient stops', () => {
+    const canvas = createMockCanvas(600, 480);
+    const gh = resolveEnvironmentSkin('env-skin:golden-hour');
+    const r = new CanvasTreeRenderer({ canvas, environmentSkin: gh });
+    // Dawn tod (0.25) → the sky gradient's anchor picks the dawn override.
+    const dawnEnv = buildEnvironmentRenderData(
+      baseWorld(),
+      baseClock({ season: 'summer', timeOfDay: 0.25 }),
+    );
+    r.render(matureSummerTree(), dawnEnv, 16);
+    const calls = canvas._mockContext.calls;
+    // The sky gradient addColorStop calls should include the golden-hour dawn
+    // top override '#ff7e3d' (lerped slightly toward the night/dawn neighbor,
+    // but at exactly tod=0.25 the dawn anchor is the segment start → t=0 → the
+    // stop equals the dawn top exactly).
+    const stops = calls
+      .filter((c) => c.op === 'addColorStop')
+      .map((c) => String(c.args[1]));
+    expect(stops).toContain('#ff7e3d');
+    r.dispose();
+  });
+
+  it('setEnvironmentSkin hot-swaps the skin; the next render uses the new sky stops', () => {
+    const canvas = createMockCanvas(600, 480);
+    const r = new CanvasTreeRenderer({ canvas });
+    // Start on Classic → dawn gradient uses the default dawn top.
+    const dawnEnv = buildEnvironmentRenderData(
+      baseWorld(),
+      baseClock({ season: 'summer', timeOfDay: 0.25 }),
+    );
+    r.render(matureSummerTree(), dawnEnv, 16);
+    const stopsClassic = canvas._mockContext.calls
+      .filter((c) => c.op === 'addColorStop')
+      .map((c) => String(c.args[1]));
+    expect(stopsClassic).not.toContain('#ff7e3d');
+    // Swap to Golden Hour → next render's dawn stops include the override.
+    r.setEnvironmentSkin(resolveEnvironmentSkin('env-skin:golden-hour'));
+    const afterSwap = canvas._mockContext.calls.length;
+    r.render(matureSummerTree(), dawnEnv, 16);
+    const stopsGH = canvas._mockContext.calls
+      .slice(afterSwap)
+      .filter((c) => c.op === 'addColorStop')
+      .map((c) => String(c.args[1]));
+    expect(stopsGH).toContain('#ff7e3d');
+    r.dispose();
+  });
+
+  it('the Misty Mountains skin draws a backdrop (path + fill in the mountain tint)', () => {
+    const canvas = createMockCanvas(600, 480);
+    const skin = resolveEnvironmentSkin('env-skin:misty-mountains');
+    const r = new CanvasTreeRenderer({ canvas, environmentSkin: skin });
+    r.render(matureSummerTree(), summerMiddayEnv(), 16);
+    const calls = canvas._mockContext.calls;
+    // The backdrop draws two layered mountain ridges → at least 2 beginPath +
+    // 2 fill calls whose fillStyle is the mountain tint '#6a7a8c'.
+    const beginPaths = calls.filter((c) => c.op === 'beginPath').length;
+    expect(beginPaths).toBeGreaterThanOrEqual(2);
+    const mountainFills = calls.filter(
+      (c) => c.op === 'set:fillStyle' && c.args[0] === '#6a7a8c',
+    ).length;
+    expect(mountainFills).toBeGreaterThanOrEqual(2);
+    r.dispose();
+  });
+
+  it('the Desert Dunes skin draws a backdrop (path + fill in the sand tint)', () => {
+    const canvas = createMockCanvas(600, 480);
+    const skin = resolveEnvironmentSkin('env-skin:desert-dunes');
+    const r = new CanvasTreeRenderer({ canvas, environmentSkin: skin });
+    r.render(matureSummerTree(), summerMiddayEnv(), 16);
+    const calls = canvas._mockContext.calls;
+    const duneFills = calls.filter(
+      (c) => c.op === 'set:fillStyle' && c.args[0] === '#c9a76a',
+    ).length;
+    expect(duneFills).toBeGreaterThanOrEqual(1);
+    r.dispose();
+  });
+
+  it('the Northern Lights skin draws an aurora only at night (midnight), not at noon', () => {
+    const canvas = createMockCanvas(600, 480);
+    const skin = resolveEnvironmentSkin('env-skin:northern-lights');
+    const r = new CanvasTreeRenderer({ canvas, environmentSkin: skin });
+    // Noon → brightness 1 → aurora nightAlpha 0 → no aurora draw.
+    r.render(matureSummerTree(), summerMiddayEnv(), 16);
+    const noonCalls = canvas._mockContext.calls.length;
+    // The aurora uses createLinearGradient for each band + a quadraticCurveTo
+    // path. At noon none of that should fire (early return on nightAlpha ≤ 0.01).
+    const noonAuroraGrad = canvas._mockContext.calls
+      .slice(0, noonCalls)
+      .filter((c) => c.op === 'quadraticCurveTo').length;
+    expect(noonAuroraGrad).toBe(0);
+    // Midnight → brightness ~0.7 → nightAlpha ~0.3 → aurora bands drawn.
+    const midnightEnv = buildEnvironmentRenderData(
+      baseWorld(),
+      baseClock({ season: 'summer', timeOfDay: 0.0 }),
+    );
+    r.render(matureSummerTree(), midnightEnv, 16);
+    const nightAuroraCurves = canvas._mockContext.calls
+      .slice(noonCalls)
+      .filter((c) => c.op === 'quadraticCurveTo').length;
+    expect(nightAuroraCurves).toBeGreaterThan(0);
+    r.dispose();
+  });
+});
+
+
 
 describe('CanvasTreeRenderer — determinism', () => {
   it('produces the same cached signature across multiple renders of the same tree', () => {

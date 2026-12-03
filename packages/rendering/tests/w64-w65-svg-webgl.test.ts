@@ -18,6 +18,7 @@ import {
   WebGlTreeRenderer,
   buildTreeRenderData,
   buildEnvironmentRenderData,
+  resolveEnvironmentSkin,
 } from '../src/index.js';
 import { baseTree, baseWorld, baseClock } from './_helpers.js';
 import { FROND_COLOR } from '../src/render-colors.js';
@@ -304,5 +305,77 @@ describe('W65 — WebGlTreeRenderer', () => {
 
   it('factory: createTreeRenderer({ kind: "webgl" }) throws if canvas is missing getContext', () => {
     expect(() => createTreeRenderer({ kind: 'webgl', canvas: {} })).toThrowError(/getContext/);
+  });
+});
+
+// ----------------------------------------------------------------------------
+// W92 — environment skins (SVG + WebGL sky-palette overrides + SVG backdrop).
+//
+// Both backends accept an EnvironmentSkin via options / setEnvironmentSkin. The
+// SVG renderer resolves a flat sky fill from the nearest day/night phase
+// override (+ draws a mountains/dunes backdrop path); the WebGL renderer
+// resolves the same flat colour for its clear. The Classic skin (default)
+// leaves the sky at SKY_COLOR + draws no backdrop.
+// ----------------------------------------------------------------------------
+describe('W92 — environment skins (SVG + WebGL)', () => {
+  it('SVG: the Golden Hour skin at dawn overrides the sky rect fill', () => {
+    const container = makeMockContainer();
+    const gh = resolveEnvironmentSkin('env-skin:golden-hour');
+    const r = new SvgTreeRenderer({ container, environmentSkin: gh });
+    const tree = buildTreeRenderData(baseTree({ speciesId: 'species:white-oak' }), { season: 'summer' });
+    const env = buildEnvironmentRenderData(baseWorld(), baseClock({ season: 'summer', timeOfDay: 0.25 }));
+    r.render(tree, env, 16);
+    // Dawn (tod 0.25) → nearest phase = dawn → golden-hour dawn top override.
+    expect(container.innerHTML).toContain(`fill="#ff7e3d"`);
+    r.dispose();
+  });
+
+  it('SVG: the Misty Mountains skin draws a backdrop <path> in the mountain tint', () => {
+    const container = makeMockContainer();
+    const skin = resolveEnvironmentSkin('env-skin:misty-mountains');
+    const r = new SvgTreeRenderer({ container, environmentSkin: skin });
+    const { tree, env } = makeRenderData('species:white-oak', 'summer');
+    r.render(tree, env, 16);
+    expect(container.innerHTML).toContain('<path');
+    expect(container.innerHTML).toContain('#6a7a8c');
+    r.dispose();
+  });
+
+  it('SVG: the Classic skin draws no backdrop <path>', () => {
+    const container = makeMockContainer();
+    const r = new SvgTreeRenderer({ container }); // default = Classic
+    const { tree, env } = makeRenderData('species:white-oak', 'summer');
+    r.render(tree, env, 16);
+    expect(container.innerHTML).not.toContain('<path');
+    r.dispose();
+  });
+
+  it('SVG + WebGL: setEnvironmentSkin hot-swaps; get environmentSkin reflects it', () => {
+    const svg = new SvgTreeRenderer({ container: makeMockContainer() });
+    expect(svg.environmentSkin.id).toBe('env-skin:classic');
+    svg.setEnvironmentSkin(resolveEnvironmentSkin('env-skin:twilight'));
+    expect(svg.environmentSkin.id).toBe('env-skin:twilight');
+
+    const gl = new WebGlTreeRenderer({ canvas: makeMockWebGlCanvas() });
+    expect(gl.environmentSkin.id).toBe('env-skin:classic');
+    gl.setEnvironmentSkin(resolveEnvironmentSkin('env-skin:twilight'));
+    expect(gl.environmentSkin.id).toBe('env-skin:twilight');
+    svg.dispose();
+    gl.dispose();
+  });
+
+  it('WebGL: the Golden Hour skin at dawn does not throw + the skin is applied', () => {
+    // The mock GL context records clearColor calls as set calls on the mock;
+    // we assert only that the render completes (the skin resolution path runs)
+    // + the renderer reports the skin. Pixel-level colour assertion needs a
+    // real GPU (deferred backend — out of scope for the node mock).
+    const canvas = makeMockWebGlCanvas();
+    const gh = resolveEnvironmentSkin('env-skin:golden-hour');
+    const r = new WebGlTreeRenderer({ canvas, environmentSkin: gh });
+    const tree = buildTreeRenderData(baseTree({ speciesId: 'species:white-oak' }), { season: 'summer' });
+    const env = buildEnvironmentRenderData(baseWorld(), baseClock({ season: 'summer', timeOfDay: 0.25 }));
+    expect(() => r.render(tree, env, 16)).not.toThrow();
+    expect(r.environmentSkin.id).toBe('env-skin:golden-hour');
+    r.dispose();
   });
 });

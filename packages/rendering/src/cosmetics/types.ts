@@ -56,6 +56,10 @@ export interface CosmeticAssets {
   readonly burstType?: string;
   /** Tree-skin palette descriptor id (category 'tree'). */
   readonly treeSkinId?: string;
+  /** `EnvironmentSkin.id` (category 'environment', W92) — sky-palette mood +
+   *  biome backdrop, resolved via `resolveEnvironmentSkin` + passed to the
+   *  tree-scene renderer. */
+  readonly environmentSkinId?: string;
 }
 
 /** A catalog entry for one cosmetic (GAP-28 §B). */

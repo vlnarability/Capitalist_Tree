@@ -86,8 +86,9 @@ describe('W67 — CosmeticCatalogPanel render + click-to-select', () => {
     expect(getByTestId('cosmetic-category-ui')).toBeTruthy();
     expect(getByTestId('cosmetic-category-audio')).toBeTruthy();
     expect(getByTestId('cosmetic-category-tree')).toBeTruthy();
+    // W92 — environment skins (Pack 4) now ship, so the category is shown.
+    expect(getByTestId('cosmetic-category-environment')).toBeTruthy();
     // Empty categories (no shipped cosmetics) are hidden.
-    expect(queryByTestId('cosmetic-category-environment')).toBeNull();
     expect(queryByTestId('cosmetic-category-decoration')).toBeNull();
   });
 
@@ -113,6 +114,14 @@ describe('W67 — CosmeticCatalogPanel render + click-to-select', () => {
     const { getByTestId } = render(<CosmeticCatalogPanel />);
     fireEvent.click(getByTestId('cosmetic-select-cosmetic:ui-woodland'));
     expect(useGameStore.getState().ui.cosmetic.selections.ui).toBe('cosmetic:ui-woodland');
+  });
+
+  it('W92 — clicking Select on a Golden Hour environment skin updates cosmetic.selections.environment', () => {
+    const { getByTestId } = render(<CosmeticCatalogPanel />);
+    fireEvent.click(getByTestId('cosmetic-select-cosmetic:env-golden-hour'));
+    expect(useGameStore.getState().ui.cosmetic.selections.environment).toBe(
+      'cosmetic:env-golden-hour',
+    );
   });
 
   it('the selected currency cosmetic shows as Selected (aria-pressed)', () => {

@@ -24,6 +24,11 @@ import { buildTreeLayout, treeStructureSignature } from './tree-layout.js';
 import type { TreeLayout } from './tree-layout.js';
 import { seasonalFoliageColorHex, TRUNK_COLOR, FROND_COLOR, SKY_COLOR } from './render-colors.js';
 import {
+  getDefaultEnvironmentSkin,
+  resolveFlatSkyColor,
+} from './environment-skins.js';
+import type { EnvironmentSkin } from './environment-skins.js';
+import {
   PROVISIONAL_RENDER_WEBGL_TARGET_KIND,
   PROVISIONAL_RENDER_CANVAS_DEFAULT_WIDTH_PX,
   PROVISIONAL_RENDER_CANVAS_DEFAULT_HEIGHT_PX,
@@ -42,6 +47,14 @@ export interface WebGlTreeRendererOptions {
   readonly canvas: WebGlLike;
   readonly width?: number;
   readonly height?: number;
+  /**
+   * W92 (Q4.1) — environment/background skin driving the sky clear colour.
+   * Cosmetic-only; defaults to Classic (default sky). Swap at runtime via
+   * `setEnvironmentSkin`. The WebGL backend applies only the sky-palette mood
+   * override (nearest day/night phase); the biome backdrop silhouette is a
+   * Canvas/SVG increment for now (the deferred WebGL backend skips it).
+   */
+  readonly environmentSkin?: EnvironmentSkin;
 }
 
 // Minimal shaders. Vertex takes a 2D clip-space position + an RGB color;
@@ -85,6 +98,8 @@ export class WebGlTreeRenderer implements TreeRenderer {
   private _width: number;
   private _height: number;
   private _disposed = false;
+  // W92 — environment skin driving the sky clear colour.
+  private _environmentSkin: EnvironmentSkin;
   private _gl: WebGLRenderingContext | null = null;
   private _program: WebGLProgram | null = null;
   private _posLoc: number = -1;
@@ -101,11 +116,22 @@ export class WebGlTreeRenderer implements TreeRenderer {
     this._canvas = options.canvas;
     this._width = options.width ?? PROVISIONAL_RENDER_CANVAS_DEFAULT_WIDTH_PX;
     this._height = options.height ?? PROVISIONAL_RENDER_CANVAS_DEFAULT_HEIGHT_PX;
+    this._environmentSkin = options.environmentSkin ?? getDefaultEnvironmentSkin();
+  }
+
+  /** Replace the EnvironmentSkin (W92); the next render clears with it. */
+  setEnvironmentSkin(skin: EnvironmentSkin): void {
+    if (this._disposed) return;
+    this._environmentSkin = skin;
+  }
+  /** The EnvironmentSkin currently driving the sky clear colour (W92). */
+  get environmentSkin(): EnvironmentSkin {
+    return this._environmentSkin;
   }
 
   render(
     tree: TreeRenderData,
-    _env: EnvironmentRenderData,
+    env: EnvironmentRenderData,
     frameTimeMs: number,
   ): void {
     if (this._disposed) return;
@@ -136,8 +162,10 @@ export class WebGlTreeRenderer implements TreeRenderer {
       this._cachedLeafKey = leafKey;
     }
 
-    // Clear with the sky color.
-    const [sr, sg, sb] = hexToRgb01(SKY_COLOR);
+    // Clear with the sky colour — resolved from the environment skin (W92): the
+    // skin may override the nearest day/night phase anchor, else SKY_COLOR.
+    const skyColor = resolveFlatSkyColor(this._environmentSkin, env.timeOfDay, SKY_COLOR);
+    const [sr, sg, sb] = hexToRgb01(skyColor);
     gl.viewport(0, 0, this._width, this._height);
     gl.clearColor(sr, sg, sb, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
