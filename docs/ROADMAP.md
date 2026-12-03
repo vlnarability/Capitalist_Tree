@@ -823,6 +823,45 @@ B/C/D/E is depth/polish/implementation, not gating.
 
 ## Changelog
 
+- 2026-12-03 — **aesthetic tier distinctness v2 — push to full identity**
+  (Brutalist + Floral). v1 added discrete structural layers but the two
+  end-tiers still read as only mildly-different Neutral. v2 pushes each to a
+  full, unmistakable identity:
+  - **Display fonts** (self-hosted): Oswald (condensed grotesque) → brutalist
+    headings; Caveat (handwritten) → floral headings. Tried `next/font/google`
+    first but its build-time fetch threw `Cannot read properties of null` in
+    the google loader (Next 15.5 fragility), so reverted to SELF-HOSTED woff2
+    under `apps/web/public/fonts/` (oswald-latin.woff2, caveat-latin.woff2) +
+    `@font-face` in globals.css → CSS vars `--ct-font-brutalist-display` /
+    `--ct-font-floral-display`, each with a system-font fallback. No build-time
+    fetch, no runtime external request (fully posture-aligned).
+  - **Brutalist**: cold concrete-grey body (#c0c0bc, AA-safe for ink-soft at
+    ~5:1 — fixes a latent v1 issue where #aeaeb1 failed 4.5:1 for ink-soft on
+    the body), denser 24px exposed-joint grid + a diagonal hazard-stripe top
+    vignette; Oswald uppercase 0.14em-tracked headings; 3px solid ink + 5px
+    offset-shadow stamped buttons (collapse-to-0 + translate on :active);
+    3px ink inputs; `.ct-panel` cards = 3px solid ink border + 4px hard offset
+    shadow + a black/caution-yellow hazard-stripe bar across the top edge.
+  - **Floral**: foxed warm parchment (pressed-leaf stains + brown foxing spots
+    + ledger rules); Caveat handwritten headings (`.smallcaps` panel labels
+    excluded → stay serif + turn italic, a caption-tier handwriting); soft
+    pill buttons (9999px + diffuse shadow + italic); `.ct-panel` cards = warm
+    cream fill + 1px leaf border + soft outer shadow + inset leaf hairline +
+    0.5rem radius, with two pressed-note accents — a leaf-tinted washi-tape
+    strip pinned askew across the top edge (`::before`) + a faint pressed-leaf
+    line drawing in the bottom-right corner (`::after`, inline SVG).
+  - **Neutral**: UNCHANGED (no `[data-aesthetic-tier="neutral"]` rule; SSR /
+    score 4–6 → `:root` defaults).
+  - Added a stable `ct-panel` marker class to `Panel.tsx` (no rule of its own)
+    as the card-level theming hook.
+  - Verified: headless-Chromium computed-style extraction (Oswald + Caveat
+    load; brutalist btn 3px/5px shadow, panel 3px/4px shadow + hazard
+    `::before`; floral btn 9999px, panel 8px radius + leaf-tinted rotated
+    `::before` + pressed-leaf SVG `::after`; neutral btn shadow none + panel
+    `::before` none — unchanged); production `next build` ✓; prod server
+    serves both woff2 (HTTP 200, `font/woff2`) + the built CSS bundle contains
+    `CT Oswald`/`CT Caveat` + both vars + both filenames + `data-aesthetic-tier`;
+    aesthetic/common/dashboard 181 ✓; typecheck clean.
 - 2026-12-03 — **aesthetic tier distinctness** (Brutalist + Floral vs Neutral).
   The score-driven palette/radius/font vars interpolate smoothly, but the two
   end-tiers read as only mildly-different Neutral — same button silhouette,

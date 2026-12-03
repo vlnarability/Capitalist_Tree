@@ -46,6 +46,37 @@
   --ct-font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
+/*
+ * Tier display fonts (aesthetic-distinctness push) — SELF-HOSTED woff2 under
+ * public/fonts/, declared here via @font-face. No next/font + no build-time
+ * fetch + no runtime external request — fonts served from the app's own origin
+ * (preserves the no-external-dependency posture). Oswald (condensed grotesque)
+ * is the brutalist stenciled-heading face; Caveat (handwritten) is the floral
+ * arborist's-notebook title face. Both are variable woff2 files (one file
+ * covers the 600–700 weights via the wght axis), latin subset only. The CSS
+ * vars carry system-font fallbacks so the design degrades gracefully.
+ */
+@font-face {
+  font-family: 'CT Oswald';
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: swap;
+  src: url('/fonts/oswald-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'CT Caveat';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/caveat-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+:root {
+  --ct-font-brutalist-display: 'CT Oswald', ui-monospace, "Courier New", monospace;
+  --ct-font-floral-display: 'CT Caveat', Georgia, "Times New Roman", serif;
+}
+
 html,
 body {
   background-color: rgb(var(--ct-parchment));
@@ -87,63 +118,73 @@ body {
 }
 
 /*
- * Tier-specific structural identity (distinctness from Neutral).
+ * Tier-specific structural identity (distinctness from Neutral) — v2 push.
  *
- * The score-driven palette / radius / font VARS (above) interpolate smoothly
- * across the sustainability score, but Brutalist + Floral ended up reading as
- * only mildly-different Neutral — same button silhouette, border weight, +
- * heading typography. These DISCRETE overrides key off `data-aesthetic-tier`
- * (stamped on <html> by useAestheticTheme) to give each end-tier a distinct
- * STRUCTURAL identity ON TOP of the interpolated color: button shape, border
- * weight, heading typography, + body texture. Neutral (the `:root` defaults,
- * no attribute during SSR / score 4–6) is UNCHANGED — only the brutalist +
- * floral tiers get these layers.
+ * The score-driven palette / radius / font VARS (above) interpolate smoothly,
+ * but Brutalist + Floral still read as only mildly-different Neutral. These
+ * DISCRETE overrides key off `data-aesthetic-tier` (stamped on <html> by
+ * useAestheticTheme) to push each end-tier to a FULL structural identity ON
+ * TOP of the interpolated color: background TEXTURE, display-font headings,
+ * button silhouette, border weight, + card treatment (.ct-panel). Neutral
+ * (the `:root` defaults, no attribute during SSR / score 4–6) is UNCHANGED —
+ * only the brutalist + floral tiers get these layers.
+ *
+ * Display fonts (Oswald / Caveat) are SELF-HOSTED woff2 declared via @font-face
+ * above → CSS vars `--ct-font-brutalist-display` / `--ct-font-floral-display`
+ * (no next/font, no build-time fetch, no runtime external request). Each
+ * carries a system-font fallback in the var() so the design degrades
+ * gracefully if a font ever fails to load.
  *
  * Specificity: `[data-aesthetic-tier="X"] <el>` (attribute + element) beats a
- * single Tailwind utility class, so these override component-level `rounded-sm`
- * / `border` cleanly. The Tailwind tone classes (border-ink, bg-leaf/20, etc.)
- * still own the COLOR — only shape / border-width / shadow / transform /
- * text-style shift here, so semantic tones are preserved.
+ * single Tailwind utility class, + these rules are UNLAYERED so they also beat
+ * `@layer utilities` rules (e.g. `.smallcaps`). The Tailwind tone classes still
+ * own button COLOR. `:not(.rounded-full):not(.rounded-none)` excludes pips /
+ * avatars / progress rings from the silhouette override.
  *
- * `:not(.rounded-full):not(.rounded-none)` excludes pips / avatars / progress
- * rings (which must stay circular) + explicitly-square elements from the
- * silhouette override.
+ * Contrast: the brutalist body bg is a cold light concrete-grey (#c0c0bc,
+ * luminance ~0.53) — AA-safe for `--ct-ink-soft` labels (≥5:1) as well as ink,
+ * so body-level text stays legible outside panels. (v1's #aeaeb1 failed 4.5:1
+ * for ink-soft on the body — fixed here.)
  */
 
-/* ---- Brutalist: raw industrial concrete + stamped steel. Sharp, hard,
- * monospaced, uppercase, offset-shadow. --------------------------------- */
+/* ---- Brutalist: raw industrial concrete + stamped steel + hazard markings.
+ * Sharp, hard, condensed-uppercase, offset-shadow, mono data readout. ------ */
 [data-aesthetic-tier="brutalist"] body {
-  /* Concrete-grey base (colder/harsher than the cream interpolation) + a hard
-   * exposed-joint grid (concrete tiles) replacing the soft paper stains. The
-   * grid reads as raw structure — the industrial aesthetic. */
-  background-color: #aeaeb1;
+  /* Cold concrete-grey base (distinct from neutral's warm cream) + a dense
+   * exposed-joint grid (raw structure) + a faint diagonal hazard-stripe band
+   * vignetting the top edge — the industrial caution signal. */
+  background-color: #c0c0bc;
   background-image:
-    linear-gradient(rgba(var(--ct-ink) / 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(var(--ct-ink) / 0.05) 1px, transparent 1px),
-    radial-gradient(circle at 30% 18%, rgba(var(--ct-ink) / 0.05) 0, transparent 55%);
-  background-size: 30px 30px, 30px 30px, 100% 100%;
+    linear-gradient(rgba(var(--ct-ink) / 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--ct-ink) / 0.06) 1px, transparent 1px),
+    repeating-linear-gradient(45deg, rgba(var(--ct-ink) / 0.05) 0 8px, transparent 8px 16px);
+  background-size: 24px 24px, 24px 24px, 100% 32px;
+  background-repeat: repeat, repeat, no-repeat;
+  background-position: 0 0, 0 0, 0 0;
   background-attachment: fixed;
 }
 [data-aesthetic-tier="brutalist"] h1,
 [data-aesthetic-tier="brutalist"] h2,
 [data-aesthetic-tier="brutalist"] h3,
 [data-aesthetic-tier="brutalist"] h4 {
-  /* Stenciled industrial label — uppercase + tracked + heavy. */
+  /* Stenciled industrial label — Oswald condensed grotesque, uppercase,
+   * wide-tracked, heavy. Body stays the geometric mono (control-panel data). */
+  font-family: var(--ct-font-brutalist-display, ui-monospace, "Courier New", monospace);
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.14em;
   font-weight: 700;
 }
-/* Stamped brutalist buttons: hard 2px ink border, sharp corners, solid offset
- * shadow that collapses on press (the "stamped plate" press). */
+/* Stamped brutalist buttons: 3px solid ink border, sharp corners, solid 5px
+ * offset shadow that collapses on press (the "stamped plate" press). */
 [data-aesthetic-tier="brutalist"] button:not(.rounded-full):not(.rounded-none),
 [data-aesthetic-tier="brutalist"] [role="button"]:not(.rounded-full):not(.rounded-none) {
-  border-width: 2px;
+  border-width: 3px;
   border-style: solid;
   border-radius: 0;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-weight: 600;
-  box-shadow: 3px 3px 0 0 rgb(var(--ct-ink));
+  letter-spacing: 0.1em;
+  font-weight: 700;
+  box-shadow: 5px 5px 0 0 rgb(var(--ct-ink));
   transition:
     box-shadow 80ms ease,
     transform 80ms ease,
@@ -152,47 +193,78 @@ body {
 }
 [data-aesthetic-tier="brutalist"] button:not(.rounded-full):not(.rounded-none):hover,
 [data-aesthetic-tier="brutalist"] [role="button"]:not(.rounded-full):not(.rounded-none):hover {
-  box-shadow: 4px 4px 0 0 rgb(var(--ct-ink));
+  box-shadow: 6px 6px 0 0 rgb(var(--ct-ink));
 }
 [data-aesthetic-tier="brutalist"] button:not(.rounded-full):not(.rounded-none):active,
 [data-aesthetic-tier="brutalist"] [role="button"]:not(.rounded-full):not(.rounded-none):active {
   box-shadow: 0 0 0 0 rgb(var(--ct-ink));
-  transform: translate(3px, 3px);
+  transform: translate(5px, 5px);
 }
 [data-aesthetic-tier="brutalist"] input,
 [data-aesthetic-tier="brutalist"] select,
 [data-aesthetic-tier="brutalist"] textarea {
-  border-width: 2px;
+  border-width: 3px;
   border-style: solid;
   border-radius: 0;
 }
+/* Stamped raised cards (.ct-panel): solid gray-cream fill (distinct from the
+ * concrete body), 3px solid ink border, 4px hard offset shadow, + a hazard-
+ * stripe caution bar across the top edge — the brutalist card signature. */
+[data-aesthetic-tier="brutalist"] .ct-panel {
+  position: relative;
+  background-color: rgb(var(--ct-parchment));
+  border-width: 3px;
+  border-style: solid;
+  border-color: rgb(var(--ct-ink));
+  border-radius: 0;
+  box-shadow: 4px 4px 0 0 rgb(var(--ct-ink));
+}
+[data-aesthetic-tier="brutalist"] .ct-panel::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background: repeating-linear-gradient(
+    45deg,
+    rgb(var(--ct-ink)) 0 6px,
+    #c9a227 6px 12px
+  );
+  pointer-events: none;
+}
 
-/* ---- Floral: arborist's field notebook digitized. Warm aged parchment,
- * pressed-leaf botanical stains, italic serif headings, soft organic pill
- * buttons. -------------------------------------------------------------- */
+/* ---- Floral: arborist's field notebook digitized. Foxed warm parchment,
+ * pressed-leaf botanicals, handwritten Caveat headings, hand-drawn card
+ * frames with washi-tape + pressed-leaf accents, soft organic pill buttons. */
 [data-aesthetic-tier="floral"] body {
-  /* Warm parchment base (the var already warms at floral) + soft pressed-leaf
-   * stains (leaf-tinted radials at the corners, like leaves pressed into a
-   * notebook) + the faint horizontal ledger rules (notebook lines). */
+  /* Warm parchment base (the var warms at floral) + foxing (aged brown spots)
+   * + pressed-leaf stains at the corners + the faint notebook ledger rules. */
   background-image:
-    radial-gradient(circle at 12% 88%, rgba(var(--ct-leaf) / 0.1) 0, transparent 45%),
-    radial-gradient(circle at 88% 12%, rgba(var(--ct-leaf-2) / 0.08) 0, transparent 40%),
+    radial-gradient(circle at 12% 88%, rgba(var(--ct-leaf) / 0.12) 0, transparent 42%),
+    radial-gradient(circle at 88% 12%, rgba(var(--ct-leaf-2) / 0.10) 0, transparent 38%),
+    radial-gradient(circle at 70% 78%, rgba(var(--ct-bark) / 0.06) 0, transparent 16%),
+    radial-gradient(circle at 28% 62%, rgba(var(--ct-bark) / 0.05) 0, transparent 13%),
     radial-gradient(circle at 18% 28%, rgba(var(--ct-ink) / 0.04) 0, transparent 55%),
     repeating-linear-gradient(0deg, transparent 0 27px, rgba(var(--ct-ink) / 0.022) 27px 28px);
   background-attachment: fixed;
 }
 [data-aesthetic-tier="floral"] h1,
-[data-aesthetic-tier="floral"] h2,
-[data-aesthetic-tier="floral"] h3,
-[data-aesthetic-tier="floral"] h4 {
-  /* Handwritten notebook title — italic serif, slightly lighter weight. */
+[data-aesthetic-tier="floral"] h2:not(.smallcaps),
+[data-aesthetic-tier="floral"] h3:not(.smallcaps),
+[data-aesthetic-tier="floral"] h4:not(.smallcaps) {
+  /* Handwritten notebook title — Caveat. Excludes `.smallcaps` panel labels
+   * (those stay serif + turn italic below — a caption-tier handwriting). */
+  font-family: var(--ct-font-floral-display, Georgia, "Times New Roman", serif);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+/* Floral small-caps labels turn italic — a handwritten caption feel. */
+[data-aesthetic-tier="floral"] .smallcaps {
   font-style: italic;
-  font-weight: 600;
-  letter-spacing: 0.005em;
 }
 /* Soft organic pill buttons: pill radius, diffuse shadow, italic serif label.
- * The botanical leaf-tone border comes from the Tailwind tone classes; the
- * pill silhouette + soft shadow are the floral signature. */
+ * The botanical leaf-tone border comes from the Tailwind tone classes. */
 [data-aesthetic-tier="floral"] button:not(.rounded-full):not(.rounded-none),
 [data-aesthetic-tier="floral"] [role="button"]:not(.rounded-full):not(.rounded-none) {
   border-radius: 9999px;
@@ -205,12 +277,54 @@ body {
 }
 [data-aesthetic-tier="floral"] button:not(.rounded-full):not(.rounded-none):hover,
 [data-aesthetic-tier="floral"] [role="button"]:not(.rounded-full):not(.rounded-none):hover {
-  box-shadow: 0 3px 10px -2px rgba(var(--ct-ink) / 0.34);
+  box-shadow: 0 4px 12px -3px rgba(var(--ct-ink) / 0.36);
 }
 [data-aesthetic-tier="floral"] input,
 [data-aesthetic-tier="floral"] select,
 [data-aesthetic-tier="floral"] textarea {
   border-radius: 0.375rem;
+}
+/* Notebook card (.ct-panel): warm cream fill, soft organic radius, 1px leaf
+ * border + a soft outer shadow, + two pressed-note accents — a washi-tape
+ * strip pinned at the top edge + a faint pressed-leaf line drawing in the
+ * bottom-right corner. */
+[data-aesthetic-tier="floral"] .ct-panel {
+  position: relative;
+  background-color: rgb(var(--ct-parchment));
+  border-width: 1px;
+  border-style: solid;
+  border-color: rgb(var(--ct-leaf) / 0.55);
+  border-radius: 0.5rem;
+  box-shadow:
+    0 2px 8px -3px rgba(var(--ct-ink) / 0.22),
+    inset 0 0 0 1px rgb(var(--ct-leaf) / 0.18);
+}
+[data-aesthetic-tier="floral"] .ct-panel::before {
+  /* Washi-tape strip — leaf-tinted tape pinning the card to the page, askew. */
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-2deg);
+  width: 76px;
+  height: 18px;
+  background: rgba(var(--ct-leaf) / 0.32);
+  box-shadow: 0 1px 2px rgba(var(--ct-ink) / 0.12);
+  pointer-events: none;
+}
+[data-aesthetic-tier="floral"] .ct-panel::after {
+  /* Pressed-leaf line drawing — a botanical sketch tucked in the corner. */
+  content: "";
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  width: 44px;
+  height: 58px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 58'%3E%3Cpath d='M22 3 C36 16 36 44 22 55 C8 44 8 16 22 3 Z' fill='none' stroke='%235a7a3a' stroke-width='1.2'/%3E%3Cpath d='M22 5 L22 53' stroke='%235a7a3a' stroke-width='0.8'/%3E%3Cpath d='M22 15 L33 24 M22 15 L11 24 M22 27 L37 36 M22 27 L7 36 M22 39 L32 46 M22 39 L12 46' stroke='%235a7a3a' stroke-width='0.6'/%3E%3C/svg%3E");
+  background-size: contain;
+  background-repeat: no-repeat;
+  opacity: 0.16;
+  pointer-events: none;
 }
 
 @layer utilities {

@@ -78,8 +78,11 @@ export function Panel({
       className={[
         // Parchment card: cream fill, hairline ink border, a faint bottom
         // shadow so it sits on the paper. `rounded-sm` keeps corners tight
-        // (field journals are square-cut, not pillowy).
-        'rounded-sm border bg-parchment-2/45 p-4 space-y-2 shadow-[0_1px_0_rgba(58,42,26,0.08)]',
+        // (field journals are square-cut, not pillowy). `ct-panel` is a stable
+        // hook for the `[data-aesthetic-tier]` card-level overrides in
+        // globals.css (brutalist offset-shadow + hazard bar; floral washi-tape
+        // + pressed-leaf). Pure marker class — no rule of its own.
+        'ct-panel rounded-sm border bg-parchment-2/45 p-4 space-y-2 shadow-[0_1px_0_rgba(58,42,26,0.08)]',
         border,
         className ?? '',
       ]
