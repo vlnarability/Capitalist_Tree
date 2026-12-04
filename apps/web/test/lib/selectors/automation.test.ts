@@ -17,12 +17,16 @@ import type {
   GameState,
   SimulationClock,
 } from '@capitalist-tree/shared';
-import { EQUIPMENT } from '@capitalist-tree/content';
+import { EQUIPMENT, getResearchNodeById } from '@capitalist-tree/content';
 import {
   formatPolicySummary,
   getAffordableEquipment,
   getAutomationWithEquipment,
   getCooldownRemaining,
+  isEquipmentLocked,
+  equipmentLockReason,
+  isResearchGateLocked,
+  researchGateLabel,
 } from '../../../lib/selectors/automation';
 
 function freshState(overrides: Partial<GameState> = {}): GameState {
@@ -257,5 +261,64 @@ describe('getCooldownRemaining (P6d1)', () => {
   it('returns 0 when lastRunAt + cooldown is in the past', () => {
     const a = sampleAutomation({ lastRunAt: 100, cooldownSeconds: 100 });
     expect(getCooldownRemaining(a, clockAt(10_000))).toBe(0);
+  });
+});
+
+// ----------------------------------------------------------------------------
+// Research-gate selectors (playtest fix — locked equipment visual disable).
+// ----------------------------------------------------------------------------
+
+describe('research-gate selectors (playtest fix)', () => {
+  // Pick a gated + an ungated equipment straight from the registry so the
+  // tests are robust to id/content churn.
+  const gated = EQUIPMENT.find((e) => e.requiredResearch)!;
+  const ungated = EQUIPMENT.find((e) => !e.requiredResearch)!;
+
+  it('isEquipmentLocked returns true for gated equipment when its research is NOT unlocked', () => {
+    // Fresh state: no research nodes are unlocked yet.
+    expect(isEquipmentLocked(gated, freshState())).toBe(true);
+  });
+
+  it('isEquipmentLocked returns false for ungated equipment regardless of research', () => {
+    expect(isEquipmentLocked(ungated, freshState())).toBe(false);
+  });
+
+  it('isEquipmentLocked returns false once the required research is unlocked', () => {
+    const base = freshState();
+    // Fresh state seeds `progression.research.nodes` as [] (no nodes yet), so
+    // build a single unlocked node record from the content definition to model
+    // "the player has paid the genetic-legacy cost + unlocked the gate".
+    const def = getResearchNodeById(gated.requiredResearch!)!;
+    const unlockedNode = {
+      id: def.id,
+      categoryId: def.category,
+      unlocked: true,
+      unlockedAt: 0,
+      prerequisites: def.prerequisites,
+      cost: def.cost,
+    };
+    const state: GameState = {
+      ...base,
+      progression: {
+        ...base.progression,
+        research: { ...base.progression.research, nodes: [unlockedNode] },
+      },
+    };
+    expect(isEquipmentLocked(gated, state)).toBe(false);
+  });
+
+  it('equipmentLockReason returns the research name for gated equipment, null for ungated', () => {
+    expect(typeof equipmentLockReason(gated)).toBe('string');
+    expect(equipmentLockReason(gated)!.length).toBeGreaterThan(0);
+    expect(equipmentLockReason(ungated)).toBeNull();
+  });
+
+  it('isResearchGateLocked returns false for undefined / empty requiredResearch', () => {
+    expect(isResearchGateLocked(undefined, freshState())).toBe(false);
+    expect(isResearchGateLocked('', freshState())).toBe(false);
+  });
+
+  it('researchGateLabel returns null for undefined', () => {
+    expect(researchGateLabel(undefined)).toBeNull();
   });
 });

@@ -285,6 +285,12 @@ const harvestLeavesHandler: ActionListener<HarvestLeavesAction> = (state, action
   // P1 does NOT credit the player's cash here — that's P3's job, after
   // applying monetary authority policy (issuance limits, inflation, etc.).
   //
+  // The store's dispatch() drains this queue synchronously right after the
+  // action (see game-store.ts) so a manual harvest while paused / between
+  // ticks still credits cash immediately — EconomySystem alone only runs on
+  // engine.advance(), which executeAction never calls. Automated harvests
+  // dispatched inside engine.advance are drained by EconomySystem as before.
+  //
   // W47 (last-leaf harvest fix): skip queuing when nothing was harvested.
   // Pre-W47 a 0-leaf harvest (the floor-rounded fraction trap on foliage===1,
   // or a requestedLeaves===0 edge case) still queued an issuance with

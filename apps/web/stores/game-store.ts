@@ -78,7 +78,7 @@
  * `commitSimState`).
  */
 import { create } from 'zustand';
-import { engine, OBJECTIVE_IDS } from '@capitalist-tree/simulation';
+import { engine, OBJECTIVE_IDS, drainPendingIssuances, deriveIssuancePolicy } from '@capitalist-tree/simulation';
 import type { ObjectiveId } from '@capitalist-tree/simulation';
 import type {
   GameAction,
@@ -303,6 +303,17 @@ export interface GameUiState {
    * never simulation; DR-3 / rule 6).
    */
   readonly cosmetic: CosmeticState;
+  /**
+   * Playtest fix — a map of notification `code` → wall-clock ms until which
+   * re-emission of that code is suppressed (snoozed). When the player dismisses
+   * a notification (✕) or clears all, the affected codes are snoozed for
+   * `NOTIFICATION_SNOOZE_MS` so a level-triggered emitter (e.g. the per-tick
+   * low-funds warning) doesn't re-add the row on the very next tick. The snooze
+   * is time-bounded so a genuinely still-relevant condition resurfaces once it
+   * expires (the cash vital in the header is always visible regardless). UI-
+   * only — NOT part of the saved GameState. Entries are pruned lazily on read.
+   */
+  readonly snoozedCodes: Readonly<Record<string, number>>;
 }
 
 /**
@@ -411,6 +422,42 @@ function nextNotificationId(): string {
   return `ui-notif-${_notificationCounter}`;
 }
 
+/**
+ * Playtest fix — how long (wall-clock ms) a dismissed notification code is
+ * suppressed before a still-relevant condition may resurface as a single
+ * reminder. Long enough that "Dismiss all" feels like it worked (the row
+ * doesn't bounce back on the next tick), short enough that a genuinely
+ * persistent condition re-surfaces. The cash vital in the header is always
+ * visible regardless, so snoozing the low-funds warning never hides the
+ * underlying number.
+ */
+const NOTIFICATION_SNOOZE_MS = 60_000;
+
+/** True when `code` is currently snoozed (its suppression window hasn't
+ *  elapsed). Snooze entries are pruned lazily by the mutators that touch the
+ *  `snoozedCodes` map. */
+function isCodeSnoozed(
+  snoozed: Readonly<Record<string, number>>,
+  code: string,
+  now: number,
+): boolean {
+  const until = snoozed[code];
+  return typeof until === 'number' && until > now;
+}
+
+/** Return a new snooze map with expired entries dropped (the window has
+ *  elapsed, so the code may re-emit). Keeps the map from growing unbounded. */
+function pruneSnoozedCodes(
+  snoozed: Readonly<Record<string, number>>,
+  now: number,
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [code, until] of Object.entries(snoozed)) {
+    if (until > now) out[code] = until;
+  }
+  return out;
+}
+
 // ----------------------------------------------------------------------------
 // Selectors (pure helpers — exported for ergonomic subscriptions).
 //
@@ -505,6 +552,7 @@ export function initialGameUiState(): GameUiState {
     muted: true,
     themeOverride: 'auto',
     cosmetic: defaultCosmeticState(),
+    snoozedCodes: {},
   };
 }
 
@@ -567,6 +615,29 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       }
       get().pushNotification(payload);
       return [];
+    }
+    // FIX: drain any CurrencyIssuanceRequest the action queued onto the
+    // original tree, SYNCHRONOUSLY. EconomySystem (which drains the queue)
+    // only runs inside engine.advance() — the rAF tick loop — never inside
+    // executeAction, which is what dispatch just called. So without this, a
+    // harvest dispatched while paused / between ticks would queue the
+    // proceeds and then sit undrained until the next tick (or forever if
+    // paused): leaves removed, stress added, but no cash credited and no
+    // transaction logged. Draining here mirrors exactly what EconomySystem
+    // does on advance() — same pure drainPendingIssuances +
+    // deriveIssuancePolicy — so manual and automated harvests both credit
+    // immediately and identically, and the transaction lands in the panel
+    // right away.
+    const pending = result.state.originalTree?.pendingIssuances;
+    if (pending && pending.length > 0) {
+      const drained = drainPendingIssuances(
+        result.state,
+        result.state.originalTree,
+        result.state.metadata.saveId,
+        result.state.clock.elapsedSeconds,
+        { policy: deriveIssuancePolicy(result.state) },
+      );
+      result = { state: drained.state, events: [...result.events, ...drained.events] };
     }
     set({
       simState: result.state,
@@ -719,30 +790,83 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   },
 
   pushNotification: (n) => {
-    const notif: UiNotification = {
-      ...n,
-      id: nextNotificationId(),
-      createdAtMs: Date.now(),
-    };
-    set((s) => ({
-      ui: {
-        ...s.ui,
-        notifications: appendBounded(s.ui.notifications, [notif], PROVISIONAL_UI_MAX_NOTIFICATIONS),
-      },
-    }));
+    const now = Date.now();
+    // Snooze: if this code was dismissed within its snooze window, drop the
+    // re-emission — don't add or refresh the row. A still-relevant condition
+    // resurfaces as a single reminder once the window expires. Return a
+    // notif-shaped object (callers that read the return get a valid id; the
+    // row is NOT persisted) so the type contract holds.
+    if (isCodeSnoozed(get().ui.snoozedCodes, n.code, now)) {
+      return { ...n, id: nextNotificationId(), createdAtMs: now };
+    }
+    // Dedup by `code`: if a notification with the same code is already
+    // present, refresh it IN PLACE (update message/severity/at/createdAtMs,
+    // keep the existing id so the row stays stable and a prior dismiss-by-id
+    // still holds) instead of appending a duplicate. Collapses
+    // level-triggered spam — e.g. the low-funds warning emitted every tick, or
+    // the per-category unpaid-expense variants emitted in one billing tick —
+    // to a single row per code. Paired with the snooze, dismiss-all actually
+    // sticks instead of bouncing back next tick.
+    const existing = get().ui.notifications;
+    const idx = existing.findIndex((e) => e.code === n.code);
+    let notif: UiNotification;
+    if (idx >= 0) {
+      notif = {
+        ...existing[idx]!,
+        severity: n.severity,
+        message: n.message,
+        at: n.at,
+        createdAtMs: now,
+      };
+      const notifications = [...existing];
+      notifications[idx] = notif;
+      set((s) => ({ ui: { ...s.ui, notifications } }));
+    } else {
+      notif = { ...n, id: nextNotificationId(), createdAtMs: now };
+      set((s) => ({
+        ui: {
+          ...s.ui,
+          notifications: appendBounded(s.ui.notifications, [notif], PROVISIONAL_UI_MAX_NOTIFICATIONS),
+        },
+      }));
+    }
     return notif;
   },
 
-  dismissNotification: (id) =>
-    set((s) => ({
-      ui: {
-        ...s.ui,
-        notifications: s.ui.notifications.filter((n) => n.id !== id),
-      },
-    })),
+  dismissNotification: (id) => {
+    const now = Date.now();
+    set((s) => {
+      const target = s.ui.notifications.find((n) => n.id === id);
+      // Snooze the dismissed code (if found) so a level-triggered emitter
+      // can't re-add the row next tick. Prune expired snooze entries while
+      // we're rebuilding the map.
+      const snoozedCodes = target
+        ? { ...pruneSnoozedCodes(s.ui.snoozedCodes, now), [target.code]: now + NOTIFICATION_SNOOZE_MS }
+        : pruneSnoozedCodes(s.ui.snoozedCodes, now);
+      return {
+        ui: {
+          ...s.ui,
+          notifications: s.ui.notifications.filter((n) => n.id !== id),
+          snoozedCodes,
+        },
+      };
+    });
+  },
 
-  clearNotifications: () =>
-    set((s) => ({ ui: { ...s.ui, notifications: [] } })),
+  clearNotifications: () => {
+    const now = Date.now();
+    set((s) => {
+      // Snooze every code currently in the buffer so "Dismiss all" sticks —
+      // a level-triggered emitter (e.g. the per-tick low-funds warning) can't
+      // repopulate the row within the snooze window. Prune expired entries
+      // while rebuilding the map.
+      const snoozedCodes = pruneSnoozedCodes(s.ui.snoozedCodes, now);
+      for (const n of s.ui.notifications) {
+        snoozedCodes[n.code] = now + NOTIFICATION_SNOOZE_MS;
+      }
+      return { ui: { ...s.ui, notifications: [], snoozedCodes } };
+    });
+  },
 
   // --- P6d2: pending offline summary (UI mutators — never touch simState) ---
 

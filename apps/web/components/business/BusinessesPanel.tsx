@@ -23,6 +23,7 @@ import { BUSINESS_TYPES } from '@capitalist-tree/content';
 import { useGameStore } from '../../stores/game-store';
 import { purchaseBusiness, operateBusiness, sellBusiness } from '../../lib/actions';
 import { formatMoneyFromStr } from '../../lib/format/money';
+import { isResearchGateLocked, researchGateLabel } from '../../lib/selectors/automation';
 import { Button } from '../common/Button';
 import { BusinessControls } from './BusinessControls';
 import type { BusinessState } from '@capitalist-tree/shared';
@@ -73,6 +74,12 @@ export function BusinessesPanel({ className }: BusinessesPanelProps = {}): React
             const cost = BigInt(def.baseCost);
             const affordable = playerCash >= cost;
             const tier = TIER_LABELS[def.supplyChainLevel] ?? `Tier ${def.supplyChainLevel}`;
+            // Defensive research-gate: no business type sets `requiredResearch`
+            // today, but the schema + purchase handler enforce it — guard now
+            // so a future gated type's Buy click never reaches the engine + a
+            // throws ResearchNotUnlockedError.
+            const locked = isResearchGateLocked(def.requiredResearch, simState);
+            const lockReason = researchGateLabel(def.requiredResearch);
             return (
               <li
                 key={def.id}
@@ -83,15 +90,36 @@ export function BusinessesPanel({ className }: BusinessesPanelProps = {}): React
                     <span className="truncate text-sm font-medium text-ink">{def.name}</span>
                     <span className="shrink-0 text-[0.65rem] uppercase tracking-wide text-ink-soft">{tier}</span>
                   </div>
-                  <span className="text-xs tabular-nums text-ink-2">{formatMoneyFromStr(def.baseCost)}</span>
+                  {locked ? (
+                    <span className="text-[11px] text-accent/80">
+                      Requires {lockReason ?? 'research'} research.
+                    </span>
+                  ) : (
+                    <span className="text-xs tabular-nums text-ink-2">{formatMoneyFromStr(def.baseCost)}</span>
+                  )}
                 </div>
-                <Button
-                  tone={affordable ? 'active' : 'default'}
-                  disabled={!affordable}
-                  onClick={() => onPurchase(def.id)}
-                >
-                  Buy
-                </Button>
+                {locked ? (
+                  <span
+                    title={`Requires ${lockReason ?? 'research'} research`}
+                    className="inline-flex"
+                  >
+                    <Button
+                      tone="default"
+                      disabled
+                      aria-label={`Buy ${def.name} (locked — requires ${lockReason ?? 'research'} research)`}
+                    >
+                      Buy
+                    </Button>
+                  </span>
+                ) : (
+                  <Button
+                    tone={affordable ? 'active' : 'default'}
+                    disabled={!affordable}
+                    onClick={() => onPurchase(def.id)}
+                  >
+                    Buy
+                  </Button>
+                )}
               </li>
             );
           })}

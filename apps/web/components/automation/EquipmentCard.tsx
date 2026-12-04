@@ -24,6 +24,15 @@ export interface EquipmentCardProps {
   readonly equipment: EquipmentDefinition;
   /** Whether the player can afford the one-time cost right now. */
   readonly affordable: boolean;
+  /**
+   * Whether the equipment is research-gated (its `requiredResearch` node is
+   * NOT yet unlocked). When true the Purchase button is disabled + a
+   * "Requires X research" hint replaces the funds hint, so the click never
+   * reaches the engine (which would throw ResearchNotUnlockedError).
+   */
+  readonly locked: boolean;
+  /** Human label of the research gate ("Advanced Irrigation"), or null. */
+  readonly lockReason: string | null;
   /** Called when the Purchase button is clicked. Receives the equipment id. */
   readonly onPurchase: (equipmentId: string) => void;
 }
@@ -57,6 +66,8 @@ function envSummary(e: EquipmentDefinition): string {
 export function EquipmentCard({
   equipment,
   affordable,
+  locked,
+  lockReason,
   onPurchase,
 }: EquipmentCardProps): ReactElement {
   return (
@@ -105,18 +116,46 @@ export function EquipmentCard({
         <span className="text-[10px] uppercase tracking-wider text-ink-2">
           {equipment.category}
         </span>
-        <Button
-          tone="active"
-          icon="🛒"
-          disabled={!affordable}
-          onClick={() => onPurchase(equipment.id)}
-          data-testid={`equipment-card-${equipment.id}-purchase`}
-          aria-label={`Purchase ${equipment.name}`}
-        >
-          Purchase
-        </Button>
+        {locked ? (
+          // Wrap the disabled button in a span carrying the `title` so the
+          // tooltip fires even though a native disabled button suppresses
+          // pointer events in some browsers. No onClick — the click never
+          // reaches the engine (which would throw ResearchNotUnlockedError).
+          <span
+            title={`Requires ${lockReason ?? 'research'} research`}
+            className="inline-flex"
+          >
+            <Button
+              tone="active"
+              icon="🛒"
+              disabled
+              aria-label={`Purchase ${equipment.name} (locked — requires ${lockReason ?? 'research'} research)`}
+              data-testid={`equipment-card-${equipment.id}-purchase`}
+            >
+              Purchase
+            </Button>
+          </span>
+        ) : (
+          <Button
+            tone="active"
+            icon="🛒"
+            disabled={!affordable}
+            onClick={() => onPurchase(equipment.id)}
+            data-testid={`equipment-card-${equipment.id}-purchase`}
+            aria-label={`Purchase ${equipment.name}`}
+          >
+            Purchase
+          </Button>
+        )}
       </div>
-      {!affordable ? (
+      {locked ? (
+        <p
+          className="text-[11px] text-accent/80"
+          data-testid={`equipment-card-${equipment.id}-research-locked`}
+        >
+          Requires {lockReason ?? 'research'} research.
+        </p>
+      ) : !affordable ? (
         <p
           className="text-[11px] text-accent/80"
           data-testid={`equipment-card-${equipment.id}-insufficient`}

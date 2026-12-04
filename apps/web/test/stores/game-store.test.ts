@@ -20,7 +20,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { engine, DEFAULT_GAME_CONFIG } from '@capitalist-tree/simulation';
 import type { GameState } from '@capitalist-tree/shared';
-import { PROVISIONAL_SPEED_1X } from '@capitalist-tree/shared';
+import {
+  PROVISIONAL_SPEED_1X,
+  PROVISIONAL_BIOLOGY_DEFAULT_LEAF_DENOMINATION_MINOR,
+} from '@capitalist-tree/shared';
 import {
   useGameStore,
   __resetGameStoreForTests,
@@ -38,6 +41,7 @@ import {
   resume,
   setSpeed,
   setCurrencyCosmetic,
+  harvest,
 } from '../../lib/actions';
 import {
   PROVISIONAL_UI_DEFAULT_CURRENCY_VISUAL_ID,
@@ -174,6 +178,62 @@ describe('game-store (P5a) — dispatch routes through engine.executeAction', ()
     useGameStore.getState().dispatch(resume(5));
     expect(useGameStore.getState().simState?.clock.speedMultiplier).toBe(5);
   });
+
+  it('drains pending harvest issuances synchronously — cash credits on dispatch even while paused (playtest fix)', () => {
+    // Regression: pre-fix, harvest-leaves only QUEUED a CurrencyIssuanceRequest
+    // onto tree.pendingIssuances and relied on EconomySystem (engine.advance)
+    // to drain it. But dispatch calls executeAction, which never runs systems,
+    // so a harvest dispatched while paused / between ticks never credited cash
+    // and never logged a transaction — the player lost leaves + gained stress
+    // for nothing. The store now drains the queue inside dispatch (mirroring
+    // what EconomySystem does on advance), so the credit + transaction land
+    // immediately, regardless of pause state.
+    const base = freshState();
+    // Give the tree enough foliage to harvest 10 leaves + PAUSE the clock so
+    // the rAF loop would never drain on its own.
+    const ready: GameState = {
+      ...base,
+      clock: { ...base.clock, speedMultiplier: 0 },
+      originalTree: {
+        ...base.originalTree,
+        foliage: {
+          ...base.originalTree.foliage,
+          currentLeaves: 1000,
+          leafCapacity: 5000,
+        },
+      },
+    };
+    publishState(ready);
+
+    const simBefore = useGameStore.getState().simState!;
+    const cashBefore = BigInt(simBefore.player.personalCash);
+    const leavesBefore = simBefore.originalTree.foliage.currentLeaves;
+    const txnsBefore = simBefore.economy.transactions.length;
+
+    const events = useGameStore.getState().dispatch(
+      harvest(base.originalTree.id, 10),
+    );
+
+    const after = useGameStore.getState().simState!;
+    // Cash credited SYNCHRONOUSLY: 10 leaves × 2500 minor units = $250.00.
+    const expectedCash = String(
+      cashBefore + BigInt(10) * BigInt(PROVISIONAL_BIOLOGY_DEFAULT_LEAF_DENOMINATION_MINOR),
+    );
+    expect(after.player.personalCash).toBe(expectedCash);
+    // The queue was drained inline — nothing deferred to a future tick.
+    expect(after.originalTree.pendingIssuances).toEqual([]);
+    // A transaction was logged (so the Transactions panel surfaces it) with
+    // the issuance category.
+    expect(after.economy.transactions.length).toBeGreaterThan(txnsBefore);
+    expect(after.economy.transactions[after.economy.transactions.length - 1]!.category).toBe(
+      'issuance',
+    );
+    // A transaction-recorded event was emitted (the panel could also react to
+    // the event if it chose to).
+    expect(events.some((e) => e.type === 'transaction-recorded')).toBe(true);
+    // Foliage reduced by the harvested amount.
+    expect(after.originalTree.foliage.currentLeaves).toBe(leavesBefore - 10);
+  });
 });
 
 describe('game-store (P5a) — UI mutators NEVER touch simState', () => {
@@ -271,6 +331,74 @@ describe('game-store (P5a) — UI mutators NEVER touch simState', () => {
     useGameStore.getState().clearNotifications();
     expect(useGameStore.getState().simState).toBe(before);
     expect(useGameStore.getState().ui.notifications).toEqual([]);
+  });
+
+  it('dismiss snoozes the code — a re-emission within the window is suppressed (playtest fix)', () => {
+    // Regression: pre-fix, dismissing a level-triggered notification (e.g. the
+    // per-tick low-funds warning) was purely cosmetic — the next tick re-pushed
+    // a fresh row with a new id, so "Dismiss all" bounced back immediately.
+    // Now dismiss/clear snoozes the code for NOTIFICATION_SNOOZE_MS, so a
+    // re-push within that window is dropped instead of re-added.
+    publishState(freshState());
+    useGameStore.getState().pushNotification({
+      severity: 'warning',
+      message: 'low',
+      code: 'low-funds',
+      at: 0,
+    });
+    expect(useGameStore.getState().ui.notifications).toHaveLength(1);
+
+    // Dismiss all — snoozes 'low-funds'.
+    useGameStore.getState().clearNotifications();
+    expect(useGameStore.getState().ui.notifications).toEqual([]);
+    expect(useGameStore.getState().ui.snoozedCodes['low-funds']).toBeGreaterThan(Date.now());
+
+    // A re-emission of the same code within the snooze window is dropped — the
+    // row does NOT bounce back (this is the "dismiss-all actually works" fix).
+    useGameStore.getState().pushNotification({
+      severity: 'warning',
+      message: 'low again',
+      code: 'low-funds',
+      at: 1,
+    });
+    expect(useGameStore.getState().ui.notifications).toEqual([]);
+
+    // A DIFFERENT code is unaffected — only the snoozed code is suppressed.
+    useGameStore.getState().pushNotification({
+      severity: 'critical',
+      message: 'tree died',
+      code: 'tree-died',
+      at: 1,
+    });
+    expect(useGameStore.getState().ui.notifications).toHaveLength(1);
+    expect(useGameStore.getState().ui.notifications[0]?.code).toBe('tree-died');
+  });
+
+  it('dedups same-code pushes — refreshes in place instead of stacking (playtest fix)', () => {
+    // Regression: pre-fix, pushNotification always appended a new row with a
+    // new id, so a per-tick emitter stacked N identical rows. Now a same-code
+    // push refreshes the existing row in place (keeps its id), collapsing the
+    // stack to one row per code.
+    publishState(freshState());
+    const first = useGameStore.getState().pushNotification({
+      severity: 'warning',
+      message: 'low 1',
+      code: 'low-funds',
+      at: 0,
+    });
+    for (let i = 1; i < 20; i++) {
+      useGameStore.getState().pushNotification({
+        severity: 'warning',
+        message: `low ${i}`,
+        code: 'low-funds',
+        at: i,
+      });
+    }
+    const notes = useGameStore.getState().ui.notifications;
+    expect(notes).toHaveLength(1);
+    // The single row keeps the FIRST id (stable) + carries the LATEST message.
+    expect(notes[0]?.id).toBe(first.id);
+    expect(notes[0]?.message).toBe('low 19');
   });
 
   it('notifications ring buffer caps at PROVISIONAL_UI_MAX_NOTIFICATIONS', () => {

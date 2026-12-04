@@ -168,12 +168,17 @@ describe('HarvestControls (P5c) — sustainable indicator + dispatch', () => {
     // by exactly 5.
     const after = useGameStore.getState().simState;
     expect(after?.originalTree.foliage.currentLeaves).toBe(leavesBefore - 5);
-    // A transaction should have been recorded (harvest-leaves queues a
-    // CurrencyIssuanceRequest; the engine processes it on the next tick).
-    // The BiologySystem will not have run yet (no advance between
-    // dispatch + this assertion), so the pendingIssuances should hold the
-    // harvest request.
-    expect(after?.originalTree.pendingIssuances.length).toBeGreaterThan(0);
+    // The store drains pending issuances SYNCHRONOUSLY inside dispatch
+    // (playtest fix — pre-fix the harvest only QUEUED a CurrencyIssuanceRequest
+    // + relied on EconomySystem to drain on the next engine.advance tick, so a
+    // harvest while paused / between ticks never credited cash). Now the queue
+    // is EMPTY after dispatch, a transaction was recorded, + the player's cash
+    // increased immediately.
+    expect(after?.originalTree.pendingIssuances.length).toBe(0);
+    expect(after?.economy.transactions.length).toBeGreaterThan(0);
+    const cashBefore = BigInt(base.player.personalCash);
+    const cashAfter = BigInt(after?.player.personalCash ?? '0');
+    expect(cashAfter).toBeGreaterThan(cashBefore);
   });
 
   it('disables the Harvest button when the tree is dead', () => {

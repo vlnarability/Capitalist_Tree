@@ -58,6 +58,8 @@ import {
   getAffordableEquipment,
   getAutomationWithEquipment,
   getCooldownRemaining,
+  isEquipmentLocked,
+  equipmentLockReason,
 } from '../../lib/selectors/automation';
 import { EquipmentCard } from './EquipmentCard';
 import { ActiveAutomationRow } from './ActiveAutomationRow';
@@ -116,6 +118,14 @@ export function AutomationPanel({
   const treeId = useGameStore((s) => s.simState?.originalTree.id ?? null);
   const clock = useGameStore((s) => s.simState?.clock ?? null);
   const dispatch = useGameStore((s) => s.dispatch);
+  // Research-gate state — drives the `locked`/`lockReason` props on
+  // EquipmentCard so a research-gated item's Purchase button is disabled and
+  // the click never reaches the engine (which would throw
+  // ResearchNotUnlockedError into the console). Narrow selector — re-renders
+  // the shop only when the research tree changes.
+  const researchNodes = useGameStore(
+    (s) => s.simState?.progression.research.nodes ?? null,
+  );
 
   // Equipment grouped by category — memoised so a cash change (which flips
   // affordability) doesn't re-group. The grouping depends only on `EQUIPMENT`
@@ -138,6 +148,22 @@ export function AutomationPanel({
     } as unknown as Parameters<typeof getAffordableEquipment>[0];
     return new Set(getAffordableEquipment(state).map((e) => e.id));
   }, [personalCash]);
+
+  // Per-equipment research-gate status — re-derived when the research tree
+  // changes. Pure read of `progression.research.nodes`; the lockReason label
+  // is content-static (depends only on the equipment id) so it's computed
+  // inline in the render via `equipmentLockReason(e)`.
+  const lockedById = useMemo(() => {
+    const map = new Map<string, boolean>();
+    if (researchNodes === null) return map;
+    const state = {
+      progression: { research: { nodes: researchNodes } },
+    } as unknown as Parameters<typeof isEquipmentLocked>[1];
+    for (const e of EQUIPMENT) {
+      map.set(e.id, isEquipmentLocked(e, state));
+    }
+    return map;
+  }, [researchNodes]);
 
   // Joined automation + equipment — re-derived whenever automation changes.
   const joined = useMemo(() => {
@@ -170,7 +196,7 @@ export function AutomationPanel({
     [dispatch],
   );
 
-  if (automation === null || personalCash === null || treeId === null || clock === null) {
+  if (automation === null || personalCash === null || treeId === null || clock === null || researchNodes === null) {
     return null;
   }
 
@@ -203,6 +229,8 @@ export function AutomationPanel({
                     key={e.id}
                     equipment={e}
                     affordable={affordableIds.has(e.id)}
+                    locked={lockedById.get(e.id) ?? false}
+                    lockReason={equipmentLockReason(e)}
                     onPurchase={onPurchase}
                   />
                 ))}

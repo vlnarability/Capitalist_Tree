@@ -166,14 +166,33 @@ export function LaborControls({
             Exhaustion
           </span>
           <span className="text-xs tabular-nums text-ink-2">
-            {exhaustionPct}% → {exhaustionProjectedPct}%
+            Now {exhaustionPct}%
+            {canWork && exhaustionProjectedPct > exhaustionPct
+              ? ` → ${exhaustionProjectedPct}% after shift`
+              : ''}
           </span>
         </div>
-        <div className="h-2 overflow-hidden rounded-full bg-ink/10">
+        {/* Two-segment bar: the SOLID fill is the current exhaustion (the
+            level right now), the LIGHTER overlay is the projected gain from
+            this shift (only when a shift is actionable). Pre-fix the bar drew
+            only the projected-after-shift width, so the player couldn't tell
+            "where am I now" from "where will I be". */}
+        <div className="relative h-2 overflow-hidden rounded-full bg-ink/10">
           <div
             className="h-full bg-brass transition-[width] duration-200"
-            style={{ width: `${exhaustionProjectedPct}%` }}
+            style={{ width: `${exhaustionPct}%` }}
+            data-testid="labor-exhaustion-current"
           />
+          {canWork && exhaustionProjectedPct > exhaustionPct ? (
+            <div
+              className="absolute top-0 h-full bg-brass/40"
+              style={{
+                left: `${exhaustionPct}%`,
+                width: `${exhaustionProjectedPct - exhaustionPct}%`,
+              }}
+              data-testid="labor-exhaustion-gain"
+            />
+          ) : null}
         </div>
         <p className="text-[11px] text-ink-soft">
           Rest recovers exhaustion each tick

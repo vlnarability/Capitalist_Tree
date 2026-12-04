@@ -36,7 +36,6 @@ import {
   useGameStore,
   __resetGameStoreForTests,
 } from '../../../stores/game-store';
-import { PROVISIONAL_UI_MAX_NOTIFICATIONS } from '../../../lib/constants';
 import {
   NotificationsPanel,
   ACTIONABLE_NOTIFICATION_CODES,
@@ -318,32 +317,42 @@ describe('NotificationsPanel (P5d) — selective UI updates', () => {
   });
 });
 
-describe('NotificationsPanel (P5d) — cap to MAX_NOTIFICATIONS (defensive)', () => {
+describe('NotificationsPanel (P5d) — dedup + cap (defensive)', () => {
   beforeEach(() => __resetGameStoreForTests());
   afterEach(() => cleanup());
 
-  it('caps the rendered list to PROVISIONAL_UI_MAX_NOTIFICATIONS', () => {
+  it('dedups same-code notifications to a single row (collapses level-triggered spam)', () => {
     useGameStore.getState().commitSimState(freshState(), []);
-    // Push 2x the cap — the store caps at MAX_NOTIFICATIONS, but the
-    // panel should also slice defensively.
-    for (let i = 0; i < PROVISIONAL_UI_MAX_NOTIFICATIONS * 2; i++) {
-      pushNotif('warning', 'low-funds', `n${i}`);
+    // Spam the same code 20× — as the per-tick low-funds emitter would. The
+    // store's pushNotification dedups by code (refreshes in place, keeps the
+    // id) instead of appending a duplicate, so the stack collapses to ONE row.
+    for (let i = 0; i < 20; i++) {
+      pushNotif('warning', 'low-funds', `attempt ${i}`);
     }
-    // Store-side cap.
-    expect(useGameStore.getState().ui.notifications).toHaveLength(
-      PROVISIONAL_UI_MAX_NOTIFICATIONS,
-    );
+    expect(
+      useGameStore.getState().ui.notifications.filter((n) => n.code === 'low-funds'),
+    ).toHaveLength(1);
     const { getByTestId } = render(<NotificationsPanel />);
-    // Panel-side cap (defensive backstop).
-    expect(getByTestId('notifications-panel-count')).toHaveTextContent(
-      String(PROVISIONAL_UI_MAX_NOTIFICATIONS),
-    );
+    expect(getByTestId('notifications-panel-count')).toHaveTextContent('1');
   });
 
-  it('respects an explicit `max` prop smaller than the cap', () => {
+  it('respects an explicit `max` prop smaller than the rendered list', () => {
     useGameStore.getState().commitSimState(freshState(), []);
-    for (let i = 0; i < 10; i++) {
-      pushNotif('warning', 'low-funds', `n${i}`);
+    // Push 9 DISTINCT actionable codes (> max=3) — no dedup, so all 9 surface
+    // + the panel's defensive slice caps the rendered count to `max`.
+    const codes = [
+      'low-funds',
+      'tree-died',
+      'expense-due',
+      'issuance-rejected',
+      'storm-damage',
+      'severe-weather',
+      'offline-clock-tampered',
+      'save-corrupt',
+      'original-tree-protected',
+    ];
+    for (const code of codes) {
+      pushNotif('warning', code, `msg ${code}`);
     }
     const { getByTestId } = render(<NotificationsPanel max={3} />);
     expect(getByTestId('notifications-panel-count')).toHaveTextContent('3');

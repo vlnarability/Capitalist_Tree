@@ -44,6 +44,7 @@ import type {
 import { findSpeciesById } from '@capitalist-tree/content';
 import { useGameStore } from '../../stores/game-store';
 import { harvest } from '../../lib/actions';
+import { formatMoneyFromStr } from '../../lib/format/money';
 import { describeHarvestRecommendation } from '../../lib/format/describe';
 import { Button } from '../common/Button';
 
@@ -227,6 +228,32 @@ export function HarvestControls({
         <p className="text-[11px] text-ink-soft">
           Max per harvest: {maxHarvest} leaves (50% of current foliage). Engine caps higher requests.
         </p>
+      </div>
+
+      {/* Leaf-to-cash conversion — surface the payout in real money so the
+          player knows what N leaves are worth before clicking Harvest. Pre-fix
+          the panel only stated "2500 minor units" (opaque to a non-engine
+          player); now it reads "1 leaf ≈ $25.00 · 3 leaves ≈ $75.00". */}
+      <div
+        className="flex flex-wrap items-baseline justify-between gap-x-3 rounded border border-ink/20 bg-parchment-2/40 px-2 py-1.5 text-[11px] text-ink-2"
+        data-testid="harvest-conversion"
+      >
+        <span>
+          1 leaf ≈{' '}
+          <span className="tabular-nums text-ink">
+            {formatMoneyFromStr(species.leafDenominationMinor)}
+          </span>
+        </span>
+        {requestedNumber > 0 ? (
+          <span>
+            {requestedNumber} leaves ≈{' '}
+            <span className="tabular-nums text-ink">
+              {formatMoneyFromStr(
+                (BigInt(species.leafDenominationMinor) * BigInt(requestedNumber)).toString(10),
+              )}
+            </span>
+          </span>
+        ) : null}
       </div>
 
       <Button

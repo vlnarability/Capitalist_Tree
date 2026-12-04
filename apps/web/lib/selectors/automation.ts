@@ -33,7 +33,7 @@ import type {
   GameState,
   SimulationClock,
 } from '@capitalist-tree/shared';
-import { EQUIPMENT, getEquipmentById } from '@capitalist-tree/content';
+import { EQUIPMENT, getEquipmentById, getResearchNodeById } from '@capitalist-tree/content';
 
 /** A joined automation + equipment pair (equipment may be undefined). */
 export interface AutomationWithEquipment {
@@ -63,6 +63,60 @@ function parseCash(minorStr: string): bigint {
 export function getAffordableEquipment(state: GameState): EquipmentDefinition[] {
   const cash = parseCash(state.player.personalCash);
   return EQUIPMENT.filter((e) => parseCash(e.cost) <= cash);
+}
+
+/**
+ * True when `requiredResearch` is set AND that research node is NOT yet
+ * unlocked on this save. Works for any content with an optional
+ * `requiredResearch` field (equipment, business types). `undefined`/empty →
+ * never locked. Pure read of `simState.progression.research.nodes` — mirrors
+ * ProgressionPanel's direct-read pattern (keeps the simulation package out of
+ * the client bundle). The engine re-checks at dispatch time via
+ * `requireResearchUnlocked`; this is the UX pre-flight so a locked item's
+ * Purchase/Buy click never reaches the engine + throws
+ * ResearchNotUnlockedError into the console.
+ */
+export function isResearchGateLocked(
+  requiredResearch: string | undefined,
+  state: Pick<GameState, 'progression'>,
+): boolean {
+  if (!requiredResearch) return false;
+  return !state.progression.research.nodes.some(
+    (n) => n.id === requiredResearch && n.unlocked,
+  );
+}
+
+/**
+ * True when the equipment declares a `requiredResearch` node that is NOT yet
+ * unlocked. Ungated equipment (no `requiredResearch`) is never locked.
+ * Convenience wrapper over `isResearchGateLocked` for the typed
+ * EquipmentDefinition.
+ */
+export function isEquipmentLocked(
+  equipment: EquipmentDefinition,
+  state: Pick<GameState, 'progression'>,
+): boolean {
+  return isResearchGateLocked(equipment.requiredResearch, state);
+}
+
+/**
+ * Human label for the research gate ("Advanced Irrigation"), or `null` when
+ * the equipment is not research-gated. Pure read of the content registry —
+ * used for the disabled-button tooltip + the "Requires X research" hint.
+ */
+export function equipmentLockReason(equipment: EquipmentDefinition): string | null {
+  if (!equipment.requiredResearch) return null;
+  return getResearchNodeById(equipment.requiredResearch)?.name ?? 'research';
+}
+
+/**
+ * Human label for a raw `requiredResearch` id (for business types + other
+ * content that carries the field but isn't an EquipmentDefinition). Returns
+ * `null` when the id is absent.
+ */
+export function researchGateLabel(requiredResearch: string | undefined): string | null {
+  if (!requiredResearch) return null;
+  return getResearchNodeById(requiredResearch)?.name ?? 'research';
 }
 
 /**

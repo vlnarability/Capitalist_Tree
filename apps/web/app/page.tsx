@@ -75,6 +75,7 @@ import { canopyDensityScale } from '../lib/aesthetic/geometry';
 import { createBrowserStorage } from '../lib/persistence';
 import { harvest } from '../lib/actions';
 import { formatMoneyFromStr } from '../lib/format/money';
+import { labelForTree } from '../lib/format/tree';
 import { TreeView } from '../components/tree';
 import { AestheticMeter } from '../components/dashboard/AestheticMeter';
 import { Panel, Button, ClimatePicker, SettingsModal, type ClimatePickerSelection } from '../components/common';
@@ -114,6 +115,7 @@ import { AnalyticsPanel } from '../components/dev/AnalyticsPanel';
 import { ParticleFlourishes } from '../components/cosmetics/ParticleFlourishes';
 import { EndingScreen } from '../components/common/EndingScreen';
 import { WelcomePanel } from '../components/common/WelcomePanel';
+import { TutorialPointer } from '../components/common/TutorialPointer';
 
 // ----------------------------------------------------------------------------
 // Tab system — one tab per "important system" (groups the 15 advanced panels).
@@ -190,9 +192,18 @@ export default function HomePage(): ReactElement {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Transient "Saved" toast — shown for ~2s after a successful Save. The
+  // save() promise resolves with `{ ok }` so the toast fires ONLY on success
+  // (failures are already surfaced as critical notifications).
+  const [saveToast, setSaveToast] = useState(false);
   useEffect(() => {
     rehydrateUiPrefs();
   }, []);
+  useEffect(() => {
+    if (!saveToast) return;
+    const t = setTimeout(() => setSaveToast(false), 2000);
+    return () => clearTimeout(t);
+  }, [saveToast]);
 
   // Build TreeRenderData + EnvironmentRenderData once per state change. W52 —
   // the canopy density is post-multiplied by `canopyDensityScale(score)` so the
@@ -284,24 +295,21 @@ export default function HomePage(): ReactElement {
 
   const cashDisplay = formatMoneyFromStr(cashStr);
 
-  // Field-notebook index statuses — one terse line per system, derived from the
-  // already-subscribed slices. The condition tier is read off the post-scaled
-  // foliage density (the same value TreeView draws) so the index matches the
-  // plate. Terse + tabular; no invented metrics.
-  const foliage = treeRenderData.foliageDensity;
-  const conditionWord = !treeState?.alive
-    ? 'Dead'
-    : foliage > 0.66
-      ? 'Healthy'
-      : foliage > 0.33
-        ? 'Stressed'
-        : 'Critical';
-  const foliagePct = Math.round(foliage * 100);
+  // Field-notebook index statuses — one terse line per system, derived from
+  // the already-subscribed slices. The Tree condition word uses the SAME
+  // stress-based tier the Condition panel renders (labelForTree, lib/format/
+  // tree.ts) — NOT a foliage-density heuristic. Pre-fix the index derived
+  // "Critical" off foliage < 33%, which mislabelled a healthy low-foliage
+  // sapling as Critical + spent the emergency wording on a normal young tree.
+  // Now "Critical" appears only when stress ≥ 0.7 (a real health emergency),
+  // matching the Condition panel exactly.
+  const treeCondition = labelForTree(treeState!.alive, treeState!.stress).label;
+  const foliagePct = Math.round(treeRenderData.foliageDensity * 100);
   const seasonWord = clockState?.season
     ? clockState.season.charAt(0).toUpperCase() + clockState.season.slice(1)
     : '—';
   const indexSummary: Record<TabId, string> = {
-    tree: `${conditionWord} · ${foliagePct}%`,
+    tree: `${treeCondition} · ${foliagePct}%`,
     economy: cashDisplay,
     automation: `${automationCount} on`,
     progression: `${objectivesDone}/6`,
@@ -332,6 +340,7 @@ export default function HomePage(): ReactElement {
       />
       <EndingScreen />
       <WelcomePanel />
+      <TutorialPointer />
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <CatchUpProgressBar />
 
@@ -507,7 +516,14 @@ export default function HomePage(): ReactElement {
       <footer className="ct-statusbar" data-testid="status-bar">
         <SpeedControls accumulator={loop.accumulator} />
         <div className="ct-status-actions">
-          <Button onClick={() => void loop.save()} data-testid="save-button">
+          <Button
+            onClick={() => {
+              loop.save().then((r) => {
+                if (r.ok) setSaveToast(true);
+              });
+            }}
+            data-testid="save-button"
+          >
             Save
           </Button>
           <Button onClick={() => void loop.load()} data-testid="load-button">
@@ -520,6 +536,19 @@ export default function HomePage(): ReactElement {
       </footer>
 
       <ParticleFlourishes />
+
+      {/* Transient "Saved" toast — fired on a successful Save (save() resolves
+          with `{ ok: true }`). Auto-hides after 2s via the effect above. */}
+      {saveToast ? (
+        <div
+          className="pointer-events-none fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded border border-ink/30 bg-parchment px-4 py-2 text-sm text-ink shadow-lg"
+          role="status"
+          aria-live="polite"
+          data-testid="save-toast"
+        >
+          Saved
+        </div>
+      ) : null}
       {/* GAP-31 Phase 3: dev-only analytics observability panel (tree-shaken
           out of production builds via the NODE_ENV branch). */}
       {process.env.NODE_ENV !== 'production' ? (

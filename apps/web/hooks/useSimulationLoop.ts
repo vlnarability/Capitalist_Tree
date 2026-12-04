@@ -81,13 +81,22 @@ import { PerfSampler } from '../lib/analytics/perf-sampler';
 // ----------------------------------------------------------------------------
 
 /** Return value of {@link useSimulationLoop}. */
+/** Result of `save()` — `{ ok: true }` on success, `{ ok: false, code }` on
+ *  failure (the failure is ALSO surfaced as a critical notification). Lets the
+ *  caller show a "Saved" toast ONLY on success. */
+export interface SaveResult {
+  readonly ok: boolean;
+  readonly code?: string;
+}
+
 export interface UseSimulationLoop {
   /** True once the boot effect has published a non-null `simState`. */
   readonly ready: boolean;
   /** Current accumulator remainder (sim seconds not yet consumed by a step). */
   readonly accumulator: number;
-  /** Save the current state to `storage` (no-op if storage is null). */
-  readonly save: () => Promise<void>;
+  /** Save the current state to `storage` (no-op if storage is null). Returns
+   *  `{ ok }` so the caller can toast on success only. */
+  readonly save: () => Promise<SaveResult>;
   /** Reload the latest save from `storage` (no-op if storage is null). */
   readonly load: () => Promise<void>;
   /** Discard the current state and boot a fresh game from `config`. */
@@ -386,10 +395,10 @@ export function useSimulationLoop(
   // save / load / newGame — exposed for the page's Save/Load/New-Game buttons.
   // --------------------------------------------------------------------------
 
-  const save = useCallback(async () => {
+  const save = useCallback(async (): Promise<SaveResult> => {
     const s = storageRef.current;
     const current = stateRef.current;
-    if (!s || !current) return;
+    if (!s || !current) return { ok: false };
     // Stamp the save with the current wall-clock time (the spec-allowed
     // single Date.now() read at save time — see docs/simulation.md §14.4).
     const stamped: GameState = {
@@ -405,10 +414,13 @@ export function useSimulationLoop(
     // to the store so a failed save (quota exhaustion) doesn't leave the UI
     // showing a state that isn't persisted. Catch QuotaExceededError →
     // notification (the player keeps playing from the in-memory state, but
-    // knows the save didn't land).
+    // knows the save didn't land). Returns `{ ok }` so the caller can show a
+    // "Saved" toast ONLY on success (failures are already surfaced as critical
+    // notifications — showing a success toast on failure would mislead).
     try {
       await s.save(stamped);
       useGameStore.getState().commitSimState(stamped, []);
+      return { ok: true };
     } catch (err) {
       if (err instanceof SaveQuotaExceededError) {
         useGameStore.getState().pushNotification({
@@ -417,6 +429,7 @@ export function useSimulationLoop(
           message: err.message,
           at: stamped.clock.elapsedSeconds,
         });
+        return { ok: false, code: 'save-quota-exceeded' };
       } else {
         // Unknown save error — surface it so it isn't silently swallowed.
         useGameStore.getState().pushNotification({
@@ -425,6 +438,7 @@ export function useSimulationLoop(
           message: `Save failed: ${(err as Error).message}`,
           at: stamped.clock.elapsedSeconds,
         });
+        return { ok: false, code: 'save-failed' };
       }
     }
   }, []);
