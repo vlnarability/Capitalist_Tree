@@ -1,44 +1,49 @@
 'use client';
 
 /**
- * Main game screen — NO-SCROLL TABBED SHELL (UI flow rework).
+ * Main game screen — NO-SCROLL FIELD-NOTEBOOK SHELL (UI flow rework).
  *
  * Replaces the P5c simple/advanced-toggle layout with a single fixed-height
- * shell that flows screen-to-screen without page scrolling:
+ * shell styled as a naturalist's field journal — it flows screen-to-screen
+ * without page scrolling:
  *
  *   ┌──────────────────────────────────────────────────────┐
  *   │ Header — title · cash/day vitals · aesthetic meter ⚙ │
  *   ├──────────────────────────────────────────────────────┤
- *   │ TREE BANNER — the live TreeView, always visible       │  ← on every tab
- *   ├──────────────────────────────────────────────────────┤
- *   │ TABS · Tree · Economy · Automation · Progression · World │
- *   ├──────────────────────────────────────────────────────┤
- *   │ TAB CONTENT — the active system's panels              │  ← only region
- *   │   (scrolls internally if a tab is dense; page never   │     that scrolls
- *   │    scrolls)                                           │
- *   ├──────────────────────────────────────────────────────┤
+ *   │ TREE PLATE — the live TreeView, framed + captioned     │  ← on every page
+ *   ├──────────────────────┬───────────────────────┬────────┤
+ *   │ INDEX (left leaf)    │ active system panels  │ divider│
+ *   │  01 Tree    Healthy  │  (the only region that │  tabs  │
+ *   │  02 Economy $1,240   │   scrolls — internally)│ fore-  │
+ *   │ 03 Auto    2 on      │                        │ edge   │
+ *   │ 04 Prog    2/6       │                        │        │
+ *   │ 05 World   Autumn    │                        │        │
+ *   ├──────────────────────┴───────────────────────┴────────┤
  *   │ STATUS BAR — speed ▶1×/5×/15×/60× · Save/Load/New     │
  *   └──────────────────────────────────────────────────────┘
  *
  * Why this replaces the simple/advanced toggle: the advanced view dumped 15
  * panels into one long scrolling grid (GDD §13.3), so most of the game was
- * hidden behind a toggle + a wall of scroll. The 5 tabs group those 15 panels
- * by system (Tree / Economy / Automation / Progression / World); every system
- * is one click away, the tree is pinned on top, and the page itself never
- * scrolls — only the active tab's content region scrolls, internally, when a
- * tab is denser than the viewport. The `ui.advancedView` store field + the
- * `AdvancedViewToggle` component remain in the codebase (unchanged) but are no
- * longer rendered — the tab bar supersedes them.
+ * hidden behind a toggle + a wall of scroll. The notebook groups those 15
+ * panels into 5 systems (Tree / Economy / Automation / Progression / World);
+ * the left leaf is a numbered INDEX with a one-line status per system, the
+ * right leaf is the active system's panels, and divider tabs on the fore-edge
+ * give a parallel quick-switch. Every system is one click away, the tree is
+ * pinned on top as a captioned plate, and the page itself never scrolls — only
+ * the right leaf's body scrolls, internally, when a system is denser than the
+ * viewport. The `ui.advancedView` store field + the `AdvancedViewToggle`
+ * component remain in the codebase (unchanged) but are no longer rendered.
  *
  * Architecture (10 Capitalist Tree rules):
  *   - Rule 6 (rendering / UI reads state, NEVER writes): the page reads narrow
  *     Zustand slices + dispatches only through `useGameStore.getState().dispatch`.
- *     The tab selection is a local `useState` (UI-only — `simState` untouched).
+ *     The page selection is a local `useState` (UI-only — `simState` untouched).
  *   - Rule 2 (purity): `buildTreeRenderData` / `buildEnvironmentRenderData` are
  *     pure mappers; `useMemo` recomputes only when the input slices change.
  *   - TDD §16 selective updates: the page subscribes to the slices needed to
- *     build TreeView's props (`originalTree` + `world` + `clock`) + the cash/day
- *     primitives for the vital strip. Each Panel subscribes to its own slice.
+ *     build TreeView's props (`originalTree` + `world` + `clock`) + the
+ *     primitive cash/day/automation/objectives reads for the index + vital
+ *     strip. Each Panel subscribes to its own slice.
  *
  * Lifecycle: `useSimulationLoop(config, storage)` boots (IDB load →
  * `engine.initialize` on miss) + publishes via `commitSimState`. Each sim step
@@ -167,6 +172,17 @@ export default function HomePage(): ReactElement {
   // re-renders each step (TreeView deps), so these ride along for free.
   const cashStr = useGameStore((s) => s.simState?.player.personalCash ?? '0');
   const day = useGameStore((s) => s.simState?.clock?.day ?? 0);
+  // Index one-line statuses — primitive reads so the left leaf updates without
+  // re-rendering the whole page. `automation` may be an array or a record, so
+  // count defensively; `eventState.objectives.completed` is a string[] (W8).
+  const automationCount = useGameStore((s) => {
+    const a = s.simState?.automation;
+    if (!a) return 0;
+    return Array.isArray(a) ? a.length : Object.keys(a).length;
+  });
+  const objectivesDone = useGameStore(
+    (s) => s.simState?.eventState.objectives.completed?.length ?? 0,
+  );
 
   // Active tab — local UI state (rule 6: UI-only, simState untouched).
   const [activeTab, setActiveTab] = useState<TabId>('economy');
@@ -268,6 +284,30 @@ export default function HomePage(): ReactElement {
 
   const cashDisplay = formatMoneyFromStr(cashStr);
 
+  // Field-notebook index statuses — one terse line per system, derived from the
+  // already-subscribed slices. The condition tier is read off the post-scaled
+  // foliage density (the same value TreeView draws) so the index matches the
+  // plate. Terse + tabular; no invented metrics.
+  const foliage = treeRenderData.foliageDensity;
+  const conditionWord = !treeState?.alive
+    ? 'Dead'
+    : foliage > 0.66
+      ? 'Healthy'
+      : foliage > 0.33
+        ? 'Stressed'
+        : 'Critical';
+  const foliagePct = Math.round(foliage * 100);
+  const seasonWord = clockState?.season
+    ? clockState.season.charAt(0).toUpperCase() + clockState.season.slice(1)
+    : '—';
+  const indexSummary: Record<TabId, string> = {
+    tree: `${conditionWord} · ${foliagePct}%`,
+    economy: cashDisplay,
+    automation: `${automationCount} on`,
+    progression: `${objectivesDone}/6`,
+    world: seasonWord,
+  };
+
   return (
     <main className="ct-shell mx-auto max-w-7xl p-3 sm:p-4" data-testid="game-screen">
       <Header onOpenSettings={() => setSettingsOpen(true)} cash={cashDisplay} day={day} />
@@ -295,14 +335,14 @@ export default function HomePage(): ReactElement {
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <CatchUpProgressBar />
 
-      {/* TREE BANNER — always visible, on every tab. The live TreeView canvas;
-          click a leaf to harvest. The condition tone tints the frame. */}
+      {/* TREE PLATE — the live TreeView framed as a botanical plate; always
+          visible on every page. Click a leaf to harvest. The caption strip ties
+          it to the journal (specimen + day + season). */}
       <div
-        className={`ct-tree-banner border-ink/30 ${treeTone ? '' : ''}`}
+        className="ct-tree-plate"
         data-testid="tree-banner"
         aria-label="The original tree — click a leaf to harvest"
       >
-        <span className="ct-banner-tag">The Original Tree</span>
         <TreeView
           tree={treeRenderData}
           environment={environmentRenderData}
@@ -311,36 +351,54 @@ export default function HomePage(): ReactElement {
           className="ct-tree-canvas"
           onHarvest={onTreeClick}
         />
+        <div className="ct-plate-caption">
+          <span>The Original Tree</span>
+          <span className="ct-plate-right">
+            Day {day} · {seasonWord}
+          </span>
+        </div>
       </div>
 
-      {/* TAB BAR — one tab per system. ARIA tablist pattern (keyboard + SR). */}
-      <nav className="ct-tabbar" role="tablist" aria-label="Game systems">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            id={`ct-tab-${t.id}`}
-            aria-selected={activeTab === t.id}
-            aria-controls="ct-tab-panel"
-            data-testid={`tab-${t.id}`}
-            className="ct-tab"
-            onClick={() => setActiveTab(t.id)}
-          >
-            <span className="ct-tab-n">{t.n}</span>
-            {t.label}
-          </button>
-        ))}
-      </nav>
+      {/* SPREAD — two-page layout. Left leaf: a numbered INDEX of the five
+          systems with a one-line status each (the primary tablist). Right leaf:
+          the active system's panels — the only region that scrolls (internally).
+          Fore-edge: divider tabs, a parallel quick-switch that stays in sync
+          with the index. On narrow screens the spread collapses: the index
+          becomes a horizontal strip and the divider tabs hide (see globals.css). */}
+      <div className="ct-spread">
+        <nav className="ct-page-left" role="tablist" aria-label="Game systems">
+          <div className="ct-index-head">Index</div>
+          <div className="ct-index">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                id={`ct-tab-${t.id}`}
+                aria-selected={activeTab === t.id}
+                aria-controls="ct-page-body"
+                data-testid={`tab-${t.id}`}
+                className="ct-index-item"
+                onClick={() => setActiveTab(t.id)}
+              >
+                <span className="n">{t.n}</span>
+                <span className="t">{t.label}</span>
+                <span className="s">{indexSummary[t.id]}</span>
+              </button>
+            ))}
+          </div>
+        </nav>
 
-      {/* TAB CONTENT — the only region that scrolls (internally). Each tab
-          renders its system's Panels in a responsive grid. */}
-      <div
-        id="ct-tab-panel"
-        role="tabpanel"
-        className="ct-tab-content"
-        data-testid="tab-content"
-      >
+        <div className="ct-page-right">
+          {/* PAGE BODY — the active system's Panels in a responsive grid. This
+              is the only region that scrolls (internally); the plate, index,
+              divider tabs, and status bar stay pinned. */}
+          <div
+            id="ct-page-body"
+            role="tabpanel"
+            className="ct-page-body"
+            data-testid="tab-content"
+          >
         {activeTab === 'tree' ? (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             <Panel title="Condition" tone={treeTone ?? 'slate'}>
@@ -421,6 +479,26 @@ export default function HomePage(): ReactElement {
             </Panel>
           </div>
         ) : null}
+          </div>
+        </div>
+
+        {/* DIVIDER TABS — the fore-edge. A parallel quick-switch to the index;
+            both stay in sync via the same activeTab. Hidden on narrow screens. */}
+        <nav className="ct-divtabs" aria-label="System dividers">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              aria-current={activeTab === t.id ? 'true' : undefined}
+              data-testid={`divtab-${t.id}`}
+              className="ct-divtab"
+              onClick={() => setActiveTab(t.id)}
+              aria-label={t.label}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
       </div>
 
       {/* STATUS BAR — speed + save/load/new-game. Always visible (pinned at the

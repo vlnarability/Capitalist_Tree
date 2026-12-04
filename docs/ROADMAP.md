@@ -823,6 +823,26 @@ B/C/D/E is depth/polish/implementation, not gating.
 
 ## Changelog
 
+- 2026-12-04 — **Field Notebook layout (lean into the naturist identity).**
+  Switched the implemented shell from Captain's Console (horizontal text tabs)
+  to the **Field Notebook** layout the showcase explored. The tree becomes a
+  framed, captioned botanical PLATE (`The Original Tree · Day N · Season`),
+  always visible on every page. Below it a two-page SPREAD: the left leaf is a
+  numbered INDEX of the five systems, each with a one-line live status derived
+  from real state (Tree `Healthy · 78%`, Economy `$1,240`, Automation `2 on`,
+  Progression `2/6`, World `Autumn`) — no placeholders; the right leaf is the
+  active system's panels; divider tabs on the fore-edge are a parallel
+  quick-switch that stays in sync with the index (verified: clicking a divider
+  tab updates the index's `aria-selected` + mounts the right panels).
+  `globals.css` swaps the Captain's Console tab CSS for `.ct-tree-plate` /
+  `.ct-spread` / `.ct-page-left` / `.ct-index-item` / `.ct-page-right` /
+  `.ct-divtab` + tier adaptations + a mobile collapse (≤640px: index →
+  horizontal strip, divider tabs hide). `page.tsx` adds narrow
+  automation-count + objectives-done selectors for the index statuses. The page
+  still never scrolls (`pageScroll:false` verified at 1440 + 375 across all 3
+  tiers). The `page.test.tsx` tab contract is unchanged (index items carry
+  `role="tab"` + `tab-{id}` testids). 567 web tests green; typecheck clean;
+  build OK.
 - 2026-12-04 — **UI flow rework: no-scroll tabbed shell + 5×3 redesign showcase.**
   Replaced the simple/advanced-toggle layout (which hid 15 panels behind a
   toggle + a wall of scroll) with a fixed-height shell that flows screen-to-
