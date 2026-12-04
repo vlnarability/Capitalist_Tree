@@ -71,6 +71,12 @@ export function TutorialPointer(): ReactElement | null {
     const position = (): void => {
       const el = document.querySelector(TARGET_SELECTOR);
       if (el instanceof HTMLElement) {
+        // The Work button lives deep in the Economy panel (after Money /
+        // Expenses / Harvest / Labor), so it's usually below the fold in the
+        // scrolling page body. Scroll it into view BEFORE measuring so the
+        // callout can sit just below it inside the viewport + the arrow points
+        // at the actual button, not empty space.
+        el.scrollIntoView({ block: 'center' });
         setRect(el.getBoundingClientRect());
       } else {
         // Target not in DOM (player switched off the Economy tab) — hide
