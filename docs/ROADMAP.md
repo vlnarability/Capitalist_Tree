@@ -823,6 +823,38 @@ B/C/D/E is depth/polish/implementation, not gating.
 
 ## Changelog
 
+- 2026-12-04 — **UI flow rework: no-scroll tabbed shell + 5×3 redesign showcase.**
+  Replaced the simple/advanced-toggle layout (which hid 15 panels behind a
+  toggle + a wall of scroll) with a fixed-height shell that flows screen-to-
+  screen without page scrolling:
+  - **Shell** (`page.tsx` rewritten + `.ct-shell` CSS in `globals.css`): tree
+    banner always at the top (visible on every tab) → a 5-tab bar (Tree ·
+    Economy · Automation · Progression · World, grouping the 15 panels by
+    system) → a single internally-scrolling content region → a status bar with
+    speed + save/load/new-game + always-visible cash/day vitals. The page
+    itself never scrolls (`100dvh` flex shell; verified `pageScroll:false` at
+    1440 / 820 / 375). The `ui.advancedView` field + `AdvancedViewToggle`
+    component remain in the codebase, unused (superseded by the tab bar).
+  - **Anti-AI redesign** applied across **5 layouts × 3 themes = 15
+    combinations** in `download/ui-redesign-showcase.html` (Captain's Console
+    / Split Ledger / HUD Dock / Field Notebook / Teletype Console × Brutalist
+    / Neutral / Floral). Each layout is a distinct way to present the buttons
+    + flow (text tabs / vertical icon rail / dock pills / divider tabs / F-key
+    menu). Recommended layout (Captain's Console) implemented in the real game
+    across all 3 tiers (the score-driven theme system auto-themes the shell).
+  - **Anti-AI compliance:** stripped decorative emoji from panel titles +
+    buttons (23→0); tabular numerals on all stats; ARIA tablist/tabpanel;
+    `prefers-reduced-motion` guard on shell transitions + the brutalist
+    press-translate; 44px touch targets; no purple/neon/`rounded-2xl`/icon-card
+    clichés. Contrast AA (brutalist `#c0c0bc` vs ink ≈ 9:1).
+  - **Test update:** `page.test.tsx` rewritten for the tab contract (8 tests:
+    shell mounts, 5 tabs, default Economy, tab switching mounts/unmounts panels,
+    simState untouched on tab switch, save/load/new-game + notifications
+    preserved). Needed change: the old suite encoded the simple/advanced
+    contract this redesign replaces.
+  - Verified: 567 web tests green; typecheck clean; production build ✓;
+    before/after screenshots at desktop + mobile in `download/` (before
+    `pageScroll:true` → after `pageScroll:false`).
 - 2026-12-03 — **aesthetic tier distinctness v2 — push to full identity**
   (Brutalist + Floral). v1 added discrete structural layers but the two
   end-tiers still read as only mildly-different Neutral. v2 pushes each to a

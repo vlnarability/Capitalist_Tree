@@ -346,3 +346,150 @@ body {
   outline: 2px solid rgb(var(--ct-brass));
   outline-offset: 2px;
 }
+
+/*
+ * ============================================================================
+ * NO-SCROLL TABBED SHELL — UI flow rework (replaces the simple/advanced toggle).
+ * The tree is a banner always at the top (visible on every tab); a horizontal
+ * tab bar switches the single active system; the tab content region is the only
+ * thing that ever scrolls (internally) — the page itself never scrolls. The
+ * status bar anchors speed + save/load/new-game + the always-visible cash/day
+ * vitals. All themeable via the --ct-* tier vars; neutral is the :root default,
+ * brutalist/floral adapt via the [data-aesthetic-tier] rules at the bottom.
+ * ============================================================================
+ */
+.ct-shell {
+  height: 100vh;
+  height: 100dvh; /* mobile dynamic toolbar — keeps the tree visible */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  gap: 8px;
+}
+/* Tree banner — always visible, short, framed. The canvas fills via ResizeObserver. */
+.ct-tree-banner {
+  flex: 0 0 auto;
+  height: clamp(120px, 22vh, 200px);
+  border: 1px solid rgb(var(--ct-ink) / 0.3);
+  background: rgb(var(--ct-parchment-3) / 0.3);
+  overflow: hidden;
+  position: relative;
+}
+.ct-tree-banner > .ct-tree-canvas { display: block; width: 100%; height: 100%; }
+.ct-banner-tag {
+  position: absolute; top: 6px; left: 8px;
+  font-family: var(--ct-font-data); font-size: 10px; letter-spacing: 0.1em;
+  text-transform: uppercase; color: rgb(var(--ct-ink) / 0.55);
+  pointer-events: none;
+}
+/* Tab bar — horizontal, equal-width tabs; scrolls horizontally only if labels
+ * overflow on a very narrow screen (the page itself still does not scroll). */
+.ct-tabbar {
+  flex: 0 0 auto;
+  display: flex;
+  overflow-x: auto;
+  border: 1px solid rgb(var(--ct-ink) / 0.3);
+  background: rgb(var(--ct-parchment-2) / 0.5);
+  scrollbar-width: thin;
+}
+.ct-tab {
+  flex: 1 1 0; min-width: 78px;
+  appearance: none; margin: 0; border: 0; border-right: 1px solid rgb(var(--ct-ink) / 0.2);
+  background: transparent;
+  padding: 8px 6px;
+  font: inherit; cursor: pointer;
+  color: rgb(var(--ct-ink) / 0.62);
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-family: var(--ct-font-body); font-size: 12px; letter-spacing: 0.04em;
+  min-height: 44px; /* WCAG touch target */
+  transition: background 140ms ease, color 140ms ease;
+  white-space: nowrap;
+}
+.ct-tab:last-child { border-right: 0; }
+.ct-tab:hover { background: rgb(var(--ct-parchment-3) / 0.5); color: rgb(var(--ct-ink)); }
+.ct-tab:focus-visible { outline-offset: -3px; }
+.ct-tab[aria-selected="true"] {
+  background: rgb(var(--ct-parchment));
+  color: rgb(var(--ct-ink));
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 0 rgb(var(--ct-leaf));
+}
+.ct-tab .ct-tab-n { font-family: var(--ct-font-data); font-size: 9px; opacity: 0.5; }
+/* Tab content — the ONLY region that scrolls (internally), so the tree + tabs +
+ * status bar stay pinned. `min-height:0` is required for flex overflow. */
+.ct-tab-content {
+  flex: 1 1 0; min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+/* Status bar — speed + save/load/new-game + always-visible cash/day vitals. */
+.ct-statusbar {
+  flex: 0 0 auto;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 6px 10px;
+  border: 1px solid rgb(var(--ct-ink) / 0.3);
+  background: rgb(var(--ct-parchment-2) / 0.5);
+  font-family: var(--ct-font-data); font-size: 12px;
+}
+.ct-vital { display: flex; align-items: baseline; gap: 5px; }
+.ct-vital .k {
+  font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase;
+  color: rgb(var(--ct-ink) / 0.55);
+}
+.ct-vital .v {
+  font-weight: 700; color: rgb(var(--ct-ink)); font-variant-numeric: tabular-nums;
+}
+.ct-statusbar .ct-status-actions { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* ---- tier adaptations of the shell (brutalist / floral) ---- */
+[data-aesthetic-tier="brutalist"] .ct-tree-banner,
+[data-aesthetic-tier="brutalist"] .ct-tabbar,
+[data-aesthetic-tier="brutalist"] .ct-statusbar {
+  border-width: 2px; border-color: rgb(var(--ct-ink));
+}
+[data-aesthetic-tier="brutalist"] .ct-tab {
+  text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600;
+}
+[data-aesthetic-tier="brutalist"] .ct-tab[aria-selected="true"] {
+  box-shadow: inset 0 -3px 0 0 rgb(var(--ct-ink));
+}
+[data-aesthetic-tier="brutalist"] .ct-tabbar { box-shadow: 3px 3px 0 rgb(var(--ct-ink)); }
+[data-aesthetic-tier="brutalist"] .ct-tree-banner::before {
+  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 5px;
+  background: repeating-linear-gradient(45deg, rgb(var(--ct-ink)) 0 6px, #c9a227 6px 12px);
+  pointer-events: none;
+}
+[data-aesthetic-tier="floral"] .ct-tree-banner,
+[data-aesthetic-tier="floral"] .ct-tabbar,
+[data-aesthetic-tier="floral"] .ct-statusbar {
+  border-radius: 8px; border-color: rgb(var(--ct-leaf) / 0.5);
+}
+[data-aesthetic-tier="floral"] .ct-tree-banner { border-radius: 10px; }
+[data-aesthetic-tier="floral"] .ct-tab { font-style: italic; }
+[data-aesthetic-tier="floral"] .ct-tab[aria-selected="true"] {
+  box-shadow: inset 0 -2px 0 0 rgb(var(--ct-leaf));
+}
+
+/*
+ * Reduced motion (WCAG 2.3.3). The shell's transitions are color/state only
+ * (no idle or bounce motion); the one element-motion is the brutalist button's
+ * press-translate, which is meaningful press feedback. Under
+ * prefers-reduced-motion we drop all transitions + that translate so nothing
+ * animates; the state change (shadow collapse, aria-selected) still communicates
+ * the press/selection non-visually.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .ct-tab,
+  .ct-tabbar,
+  .ct-statusbar,
+  [data-aesthetic-tier="brutalist"] button:not(.rounded-full):not(.rounded-none),
+  [data-aesthetic-tier="brutalist"] [role="button"]:not(.rounded-full):not(.rounded-none),
+  [data-aesthetic-tier="floral"] button:not(.rounded-full):not(.rounded-none),
+  [data-aesthetic-tier="floral"] [role="button"]:not(.rounded-full):not(.rounded-none) {
+    transition: none !important;
+  }
+  [data-aesthetic-tier="brutalist"] button:not(.rounded-full):not(.rounded-none):active,
+  [data-aesthetic-tier="brutalist"] [role="button"]:not(.rounded-full):not(.rounded-none):active {
+    transform: none !important;
+  }
+}

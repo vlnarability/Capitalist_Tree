@@ -1,27 +1,31 @@
 /**
- * Page-level tests for the main game screen (P5c — GDD §13.3 wiring).
+ * Page-level tests for the NO-SCROLL TABBED SHELL (UI flow rework).
  *
- * Covers the wiring of `AdvancedViewToggle` + the advanced-view panels into
- * `apps/web/app/page.tsx`:
+ * The shell replaces the P5c simple/advanced-toggle layout with a fixed-height
+ * flow: tree banner (always visible) + a 5-tab bar (Tree / Economy / Automation
+ * / Progression / World) + a single internally-scrolling content region + a
+ * status bar. These tests verify the new contract:
  *
- *   - The page mounts the `AdvancedViewToggle` inside the Simulation panel
- *     (always visible, regardless of `ui.advancedView`).
- *   - The advanced-view section is NOT in the document by default
- *     (`ui.advancedView === false` — simplified view per GDD §13.2).
- *   - Clicking the toggle flips `ui.advancedView` to true, which mounts the
- *     advanced panels (BiologyPanel, EnvironmentPanel, HarvestControls,
- *     PurchaseControls, TransactionsPanel, CurrencyCosmeticPicker).
- *   - Clicking the toggle again hides them.
+ *   - The shell mounts (game-screen · tree-banner · tab-content · status-bar).
+ *   - All 5 system tabs render; exactly one is `aria-selected` at a time.
+ *   - The default tab (Economy) mounts its panels; other tabs' panels are absent
+ *     (only the active tab's panels are in the document — no more hidden-behind-
+ *     a-toggle wall).
+ *   - Clicking a tab switches the mounted panels (Tree tab → biology/environment
+ *     mount; economy panels unmount).
+ *   - Save / Load / New Game are always in the status bar, regardless of tab.
+ *   - NotificationsPanel container is always present; the panel is null by
+ *     default + surfaces actionable notifications.
+ *   - `simState` reference is untouched when switching tabs (rule 6 — tab state
+ *     is local UI state, never writes simState).
  *
- * Mocks:
- *   - `useSimulationLoop` is stubbed so the test doesn't depend on rAF,
- *     IndexedDB, or async boot. Returns `ready: true` immediately so the
- *     page renders the game screen on the first paint.
- *   - `createBrowserStorage` is stubbed to return null (no IDB in happy-dom).
+ * NOTE: this replaces the prior advanced-view-toggle suite. The toggle model is
+ * superseded by the tab bar (the 15 advanced panels are now grouped into 5
+ * always-accessible tabs), so the wiring under test changed. The `ui.advancedView`
+ * store field + `AdvancedViewToggle` component remain in the codebase, unused.
  *
- * The state is published directly via `useGameStore.getState().commitSimState`
- * (the same path the loop hook uses) so the page's narrow selectors see a
- * non-null `simState`.
+ * Mocks: `useSimulationLoop` stubbed (ready:true, no rAF/IDB); `createBrowserStorage`
+ * → null (no IDB in happy-dom). State is published via `commitSimState`.
  */
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -34,16 +38,7 @@ import {
   __resetGameStoreForTests,
 } from '../../stores/game-store';
 
-// ----------------------------------------------------------------------------
-// Module mocks — applied BEFORE the page import so the page picks up the
-// stubbed `useSimulationLoop` / `createBrowserStorage` at module-load time.
-// ----------------------------------------------------------------------------
-
-// Stub the simulation-loop hook. The page only reads `loop.ready`,
-// `loop.accumulator`, and the save / load / newGame callbacks — none of
-// which need to actually do anything for the wiring test. We DO want
-// `loop.ready` to be `true` so the page renders the game screen (not the
-// "Booting engine…" placeholder).
+// Stub the simulation-loop hook — only `ready`/`accumulator`/callbacks matter.
 vi.mock('../../hooks/useSimulationLoop', () => ({
   useSimulationLoop: () => ({
     ready: true,
@@ -54,15 +49,12 @@ vi.mock('../../hooks/useSimulationLoop', () => ({
   }),
 }));
 
-// Stub the storage factory so the page's `useMemo(() => createBrowserStorage(), [])`
-// doesn't try to touch IndexedDB (which happy-dom doesn't fully implement).
+// Stub storage so the page's `useMemo(() => createBrowserStorage(), [])` doesn't
+// touch IndexedDB (happy-dom doesn't fully implement it).
 vi.mock('../../lib/persistence', () => ({
   createBrowserStorage: () => null,
 }));
 
-// Import the page AFTER the mocks are installed. Vitest hoists `vi.mock`
-// above all imports, so this works regardless of import order — but keeping
-// the page import last makes the dependency-on-mock explicit to the reader.
 import HomePage from '../../app/page';
 
 // ----------------------------------------------------------------------------
@@ -85,121 +77,90 @@ function publish(state: GameState): void {
 // Tests.
 // ----------------------------------------------------------------------------
 
-describe('HomePage advanced-view wiring (P5c — GDD §13.3)', () => {
+describe('HomePage no-scroll tabbed shell (UI flow rework)', () => {
   beforeEach(() => __resetGameStoreForTests());
   afterEach(() => cleanup());
 
-  it('mounts the AdvancedViewToggle inside the Simulation panel', () => {
+  it('mounts the shell — tree banner + tabs + content + status bar', () => {
     publish(freshState());
     const { getByTestId } = render(<HomePage />);
-    // The toggle is rendered regardless of advancedView — the player can
-    // always flip between simplified (GDD §13.2) and advanced (GDD §13.3).
-    expect(getByTestId('advanced-view-toggle')).toBeInTheDocument();
-    // Default label is the simplified-view side.
-    expect(getByTestId('advanced-view-toggle-button')).toHaveTextContent(
-      'Simplified view',
-    );
-  });
-
-  it('does NOT render the advanced-view section by default (ui.advancedView === false)', () => {
-    publish(freshState());
-    const { queryByTestId } = render(<HomePage />);
-    expect(queryByTestId('advanced-view')).toBeNull();
-    // None of the advanced panels are mounted either.
-    expect(queryByTestId('biology-panel')).toBeNull();
-    expect(queryByTestId('environment-panel')).toBeNull();
-    expect(queryByTestId('harvest-controls')).toBeNull();
-    expect(queryByTestId('purchase-controls')).toBeNull();
-    expect(queryByTestId('transactions-panel')).toBeNull();
-    expect(queryByTestId('currency-cosmetic-picker')).toBeNull();
-  });
-
-  it('mounts the advanced-view section when the toggle is clicked', async () => {
-    publish(freshState());
-    const { getByTestId, queryByTestId } = render(<HomePage />);
-    // Click the toggle — flips `ui.advancedView` to true.
-    fireEvent.click(getByTestId('advanced-view-toggle-button'));
-    // The store mutator is synchronous; React's re-render is not. Wait for
-    // the advanced-view section + its panels to mount.
-    await waitFor(() => {
-      expect(queryByTestId('advanced-view')).not.toBeNull();
-    });
-    // The toggle's label flipped to the advanced-view side.
-    expect(getByTestId('advanced-view-toggle-button')).toHaveTextContent(
-      'Advanced view',
-    );
-    // All six advanced panels mount.
-    expect(getByTestId('biology-panel')).toBeInTheDocument();
-    expect(getByTestId('environment-panel')).toBeInTheDocument();
-    expect(getByTestId('harvest-controls')).toBeInTheDocument();
-    expect(getByTestId('purchase-controls')).toBeInTheDocument();
-    expect(getByTestId('transactions-panel')).toBeInTheDocument();
-    expect(getByTestId('currency-cosmetic-picker')).toBeInTheDocument();
-  });
-
-  it('unmounts the advanced-view section on a second click (toggle is symmetric)', async () => {
-    publish(freshState());
-    const { getByTestId, queryByTestId } = render(<HomePage />);
-    // Turn advanced view on.
-    fireEvent.click(getByTestId('advanced-view-toggle-button'));
-    await waitFor(() => {
-      expect(queryByTestId('advanced-view')).not.toBeNull();
-    });
-    // Turn it back off.
-    fireEvent.click(getByTestId('advanced-view-toggle-button'));
-    await waitFor(() => {
-      expect(queryByTestId('advanced-view')).toBeNull();
-    });
-    // Panels are gone too.
-    expect(queryByTestId('biology-panel')).toBeNull();
-    expect(queryByTestId('environment-panel')).toBeNull();
-  });
-
-  it('leaves the simState reference untouched when the toggle is clicked (rule 6)', () => {
-    publish(freshState());
-    const before = useGameStore.getState().simState;
-    const { getByTestId } = render(<HomePage />);
-    fireEvent.click(getByTestId('advanced-view-toggle-button'));
-    // UI mutators replace the `ui` slice only; `simState` reference is unchanged.
-    expect(useGameStore.getState().simState).toBe(before);
-    expect(useGameStore.getState().ui.advancedView).toBe(true);
-  });
-
-  it('renders the simplified dashboard panels always (Money / Expenses / Tree)', () => {
-    publish(freshState());
-    const { getByTestId } = render(<HomePage />);
-    // The simplified view (GDD §13.2) is always present — the advanced
-    // view is additive, not a replacement.
     expect(getByTestId('game-screen')).toBeInTheDocument();
+    expect(getByTestId('tree-banner')).toBeInTheDocument();
+    expect(getByTestId('tab-content')).toBeInTheDocument();
+    expect(getByTestId('status-bar')).toBeInTheDocument();
+  });
+
+  it('always renders Save / Load / New Game in the status bar', () => {
+    publish(freshState());
+    const { getByTestId } = render(<HomePage />);
     expect(getByTestId('save-button')).toBeInTheDocument();
     expect(getByTestId('load-button')).toBeInTheDocument();
     expect(getByTestId('new-game-button')).toBeInTheDocument();
   });
 
-  it('P5d: renders the NotificationsPanel container (panel itself null when no notifications)', () => {
+  it('renders all 5 system tabs with exactly one selected (default: Economy)', () => {
+    publish(freshState());
+    const { getAllByRole, getByTestId } = render(<HomePage />);
+    const tabs = getAllByRole('tab');
+    expect(tabs).toHaveLength(5);
+    const selected = tabs.filter((t) => t.getAttribute('aria-selected') === 'true');
+    expect(selected).toHaveLength(1);
+    expect(getByTestId('tab-economy').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('the default (Economy) tab mounts its panels; tree-detail panels are absent', () => {
+    publish(freshState());
+    const { queryByTestId, getByTestId } = render(<HomePage />);
+    expect(getByTestId('tab-economy').getAttribute('aria-selected')).toBe('true');
+    // Economy panels are mounted:
+    expect(queryByTestId('harvest-controls')).not.toBeNull();
+    expect(queryByTestId('purchase-controls')).not.toBeNull();
+    expect(queryByTestId('transactions-panel')).not.toBeNull();
+    expect(queryByTestId('currency-cosmetic-picker')).not.toBeNull();
+    // Tree-detail panels live on the Tree tab — not mounted by default:
+    expect(queryByTestId('biology-panel')).toBeNull();
+    expect(queryByTestId('environment-panel')).toBeNull();
+  });
+
+  it('clicking the Tree tab mounts biology + environment (and unmounts economy)', async () => {
     publish(freshState());
     const { getByTestId, queryByTestId } = render(<HomePage />);
-    // The container is always present (the page wraps the panel in a
-    // fixed-positioned div so the panel can float top-right when
-    // notifications arrive).
+    fireEvent.click(getByTestId('tab-tree'));
+    await waitFor(() => {
+      expect(getByTestId('tab-tree').getAttribute('aria-selected')).toBe('true');
+      expect(getByTestId('tab-economy').getAttribute('aria-selected')).toBe('false');
+    });
+    expect(queryByTestId('biology-panel')).not.toBeNull();
+    expect(queryByTestId('environment-panel')).not.toBeNull();
+    // Switching tabs unmounts the prior tab's panels:
+    expect(queryByTestId('harvest-controls')).toBeNull();
+  });
+
+  it('leaves the simState reference untouched when switching tabs (rule 6)', () => {
+    publish(freshState());
+    const before = useGameStore.getState().simState;
+    const { getByTestId } = render(<HomePage />);
+    fireEvent.click(getByTestId('tab-progression'));
+    // Tab selection is local UI state — simState is never written.
+    expect(useGameStore.getState().simState).toBe(before);
+  });
+
+  it('renders the NotificationsPanel container (panel null when no notifications)', () => {
+    publish(freshState());
+    const { getByTestId, queryByTestId } = render(<HomePage />);
     expect(getByTestId('notifications-panel-container')).toBeInTheDocument();
-    // The panel itself returns null when the actionable-filtered list is
-    // empty — the fresh game has no notifications.
     expect(queryByTestId('notifications-panel')).toBeNull();
   });
 
-  it('P5d: the NotificationsPanel surfaces actionable notifications', async () => {
+  it('surfaces actionable notifications', async () => {
     publish(freshState());
     const { getByTestId, queryByTestId } = render(<HomePage />);
-    // Push an actionable notification via the store (simulating the
-    // dispatch-wrapper catching an InsufficientFundsError).
     useGameStore.getState().pushNotification({
       severity: 'warning',
       code: 'low-funds',
       message: 'Insufficient funds: needed $5.00, available $1.00.',
       at: 60,
     });
-    // The panel renders.
     await waitFor(() => {
       expect(queryByTestId('notifications-panel')).not.toBeNull();
     });
