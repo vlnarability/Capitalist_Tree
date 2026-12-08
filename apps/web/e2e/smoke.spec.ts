@@ -55,9 +55,16 @@ test.describe('P5d smoke — gameplay loop', () => {
     //    gameplay loop, not the tutorial. `addInitScript` runs before each
     //    navigation's scripts, so the flag is set before the page boots (and
     //    re-applied on the reload step below).
-    await page.addInitScript(() =>
-      window.localStorage.setItem('ct-welcome-dismissed', '1'),
-    );
+    await page.addInitScript(() => {
+      window.localStorage.setItem('ct-welcome-dismissed', '1');
+      // W68 (playtest M4): TutorialPointer now shows on first launch once
+      // Welcome is dismissed (pre-fix it never showed because the effect only
+      // checked localStorage on mount, when Welcome was still up). Its
+      // `fixed inset-0 z-[55]` backdrop would intercept the click on the
+      // advanced-view toggle below — dismiss it the same way a real player
+      // would (clicking "Got it" persists `ct-tutorial-seen=1`).
+      window.localStorage.setItem('ct-tutorial-seen', '1');
+    });
     await page.goto('/');
     await expect(page.getByTestId('game-screen')).toBeVisible({ timeout: 30_000 });
 

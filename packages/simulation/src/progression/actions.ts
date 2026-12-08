@@ -44,20 +44,28 @@ import type {
   SimulationEvent,
   GeneticTraitState,
   UnlockResearchAction,
+  UnlockEcoResearchAction,
   ActivateTraitAction,
   DeactivateTraitAction,
   PrestigeResetAction,
   RecordHistoricalEventAction,
 } from '@capitalist-tree/shared';
-import { PROVISIONAL_TRAIT_MAGNITUDE_DEFAULT } from '@capitalist-tree/shared';
-import { getTraitById } from '@capitalist-tree/content';
+import {
+  PROVISIONAL_TRAIT_MAGNITUDE_DEFAULT,
+  PROVISIONAL_ECO_RESEARCH_CASH_PER_GL_POINT,
+  PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID,
+  PROVISIONAL_ECONOMY_AUTHORITY_ACCOUNT_ID,
+} from '@capitalist-tree/shared';
+import { getTraitById, getResearchNodeById } from '@capitalist-tree/content';
 import type { ActionListener } from '../actions/handlers.js';
-import { unlockResearchNode } from './research.js';
+import { unlockResearchNode, effectiveResearchCost, ensureResearchNodeRecord } from './research.js';
+import { transfer } from '../economy/ledger.js';
 import { applyPrestigeReset, generationDurationStatus } from './prestige.js';
 import {
   UnknownTraitError,
   TraitNotAcquiredError,
   GenerationTooEarlyError,
+  UnknownResearchNodeError,
 } from './errors.js';
 
 // ---------------------------------------------------------------------------
@@ -100,6 +108,137 @@ export const unlockResearchHandler: ActionListener<UnlockResearchAction> = (
     return { state: result.state, events: [] };
   }
   return { state: result.state, events: [result.event] };
+};
+
+// ---------------------------------------------------------------------------
+// unlock-eco-research (W68 / playtest M2 — cash-funded env research)
+// ---------------------------------------------------------------------------
+
+/**
+ * `unlock-eco-research` action handler (W68 / playtest M2). A CASH-funded
+ * variant of `unlock-research` for environment-category nodes only. Pre-fix
+ * the 3 environment research nodes (Carbon Capture, Soil Restoration,
+ * Biodiversity Enhancement) were gated behind genetic-legacy points (prestige
+ * currency), unreachable in early game when the eco player needs the recovery
+ * bonuses most.
+ *
+ *   1. Resolve the node via `getResearchNodeById` (throws
+ *      `UnknownResearchNodeError` if unknown).
+ *   2. Validate the node is category 'environment' (rejects non-env nodes —
+ *      the GL path is the only path for biology/automation/business/energy).
+ *   3. Compute the cash cost = `effectiveResearchCost(node) ×
+ *      PROVISIONAL_ECO_RESEARCH_CASH_PER_GL_POINT` (so tier-scaled nodes cost
+ *      proportionally more, mirroring the GL path).
+ *   4. Idempotent: if the node is already unlocked, return state unchanged +
+ *      no events (mirrors the GL path's idempotency).
+ *   5. Debit cash from `player:personal` → `authority` via `transfer` (throws
+ *      `InsufficientFundsError` if the balance is too low).
+ *   6. Upsert the ResearchNodeState record (`unlocked: true`, `unlockedAt:
+ *      tick`) — same end state as the GL path, so the W43 recovery bonuses
+ *      activate immediately. Mirror `player.personalCash`.
+ *   7. Emit `research-unlocked` (same event as the GL path) + a
+ *      `biology-notification` for player feedback.
+ *
+ * Pure: returns a new state + events. Deterministic given (state, action).
+ */
+export const unlockEcoResearchHandler: ActionListener<UnlockEcoResearchAction> = (
+  state,
+  action,
+) => {
+  const { researchNodeId, tick } = action.payload;
+  const def = getResearchNodeById(researchNodeId);
+  if (!def) {
+    throw new UnknownResearchNodeError(researchNodeId);
+  }
+  // Only environment-category nodes are cash-unlockable (the eco early path).
+  if (def.category !== 'environment') {
+    throw new Error(
+      `unlock-eco-research: node "${researchNodeId}" is category "${def.category}", not "environment". ` +
+        `Only environment research can be unlocked with cash; use unlock-research (genetic-legacy points) for other categories.`,
+    );
+  }
+
+  // Idempotent: already unlocked → no-op (mirrors the GL path).
+  const existing = state.progression.research.nodes.find(
+    (n) => n.id === researchNodeId && n.unlocked,
+  );
+  if (existing) {
+    return { state, events: [] };
+  }
+
+  // Cash cost = tier-scaled GL cost × cash-per-point rate.
+  const glCost = effectiveResearchCost(def);
+  const cashCostMinor = glCost * PROVISIONAL_ECO_RESEARCH_CASH_PER_GL_POINT;
+
+  // Debit the player → authority (sunk as a research grant).
+  const afterPay = transfer(state, {
+    sourceAccount: PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID,
+    destinationAccount: PROVISIONAL_ECONOMY_AUTHORITY_ACCOUNT_ID,
+    amount: cashCostMinor.toString(10),
+    category: 'sink',
+    description: `Eco-research grant: ${def.name} (${glCost} GL-equivalent × $${Number(PROVISIONAL_ECO_RESEARCH_CASH_PER_GL_POINT) / 100}/pt)`,
+    timestamp: tick,
+    requestId: `eco-research-${state.metadata.saveId}-${researchNodeId}-${tick}`,
+  });
+
+  // Upsert the research node record (unlocked: true) — same end state as the
+  // GL path so the W43 recovery bonuses activate immediately.
+  const { nodes, index } = ensureResearchNodeRecord(
+    afterPay.progression.research.nodes,
+    def,
+  );
+  const updatedNodes = nodes.slice();
+  updatedNodes[index] = {
+    ...updatedNodes[index]!,
+    unlocked: true,
+    unlockedAt: tick,
+  };
+
+  // Mirror player.personalCash so the header reads the new balance immediately.
+  const newBalance = afterPay.economy.accounts.find(
+    (a) => a.id === PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID,
+  )?.balance;
+  let next: GameState = {
+    ...afterPay,
+    progression: {
+      ...afterPay.progression,
+      research: {
+        ...afterPay.progression.research,
+        nodes: updatedNodes,
+        totalSpent: afterPay.progression.research.totalSpent + glCost,
+      },
+    },
+  };
+  if (newBalance !== undefined && newBalance !== next.player.personalCash) {
+    next = { ...next, player: { ...next.player, personalCash: newBalance } };
+  }
+
+  const events: SimulationEvent[] = [
+    {
+      type: 'research-unlocked',
+      at: tick,
+      payload: {
+        researchNodeId,
+        // The cash path spends no genetic-legacy points — cost '0' + the
+        // unchanged GL balance. (The `cost` field is documented as GL points
+        // spent; the cash debit is recorded as a separate transfer transaction.)
+        cost: '0',
+        geneticLegacyPointsAfter: state.progression.prestige.geneticLegacyPoints,
+      },
+    },
+    {
+      type: 'biology-notification',
+      at: tick,
+      payload: {
+        treeId: state.originalTree.id,
+        severity: 'info',
+        code: 'eco-research-unlocked',
+        message: `Unlocked ${def.name} (cash grant). The recovery bonus is now active.`,
+      },
+    },
+  ];
+
+  return { state: next, events };
 };
 
 // ---------------------------------------------------------------------------

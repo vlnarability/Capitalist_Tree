@@ -72,6 +72,42 @@ export const unlockResearchActionSchema = z.object({
 export type UnlockResearchAction = z.infer<typeof unlockResearchActionSchema>;
 
 /**
+ * `unlock-eco-research` action (W68 / playtest M2 — early-game eco-research
+ * path). A CASH-funded variant of `unlock-research` for environment-category
+ * nodes only. Pre-fix the 3 environment research nodes (Carbon Capture, Soil
+ * Restoration, Biodiversity Enhancement) were gated behind genetic-legacy
+ * points (the prestige currency), which the player can't earn until the tree
+ * fruits + they prestige — weeks of in-game time. For an eco player watching
+ * biodiversity crash, the recovery bonuses (W43: +0.1 soil/biodiversity
+ * recovery) were unreachable when they were most needed.
+ *
+ * The handler (`packages/simulation/src/actions/handlers.ts
+ * unlockEcoResearchHandler`):
+ *   1. Validates the node is category 'environment' (rejects non-env nodes —
+ *      the GL path is the only path for biology/automation/business/energy).
+ *   2. Debits cash (PROVISIONAL_ECO_RESEARCH_CASH_PER_GL_POINT × the node's GL
+ *      cost) from `player:personal` → `authority`. Rejects with
+ *      InsufficientFundsError if the player can't afford it.
+ *   3. Upserts the ResearchNodeState record (`unlocked: true`, `unlockedAt:
+ *      tick`) — same end state as the GL path, so the W43 recovery bonuses
+ *      activate immediately.
+ *   4. Emits a `research-unlocked` event (same as the GL path) + a
+ *      `biology-notification` for player feedback.
+ *
+ * `tick` is the simulation second at which the unlock runs (determinism).
+ */
+export const unlockEcoResearchActionSchema = z.object({
+  type: z.literal('unlock-eco-research'),
+  payload: z.object({
+    /** Environment-category research node id to unlock via cash. */
+    researchNodeId: z.string().min(1),
+    /** Simulation second at which the unlock runs (deterministic event `at`). */
+    tick: z.number().int().nonnegative(),
+  }),
+});
+export type UnlockEcoResearchAction = z.infer<typeof unlockEcoResearchActionSchema>;
+
+/**
  * `activate-trait` action — activate (express) a genetic trait the lineage has
  * acquired (GDD §11.2 — modifications have trade-offs; the player toggles
  * which are expressed).

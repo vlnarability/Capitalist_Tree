@@ -96,7 +96,9 @@ describe('TreeView (P4d React wrapper) — smoke', () => {
     );
     const canvas = container.querySelector('canvas');
     expect(canvas).toHaveAttribute('role', 'img');
-    expect(canvas).toHaveAttribute('aria-label', 'Procedural capitalist-tree visualization');
+    // W68: the aria-label includes the base + condition + season/weather;
+    // match the base prefix robustly instead of an exact full-string match.
+    expect(canvas).toHaveAttribute('aria-label', expect.stringMatching(/^Procedural capitalist-tree visualization\./));
   });
 
   it('applies the explicit width/height props to the canvas backing store', () => {
@@ -221,10 +223,9 @@ describe('TreeView (P4d React wrapper) — smoke', () => {
     );
     const canvas = container.querySelector('canvas');
     expect(canvas).toHaveAttribute('role', 'button');
-    expect(canvas).toHaveAttribute(
-      'aria-label',
-      'Capitalist tree — click to harvest leaves',
-    );
+    // W68 (playtest C6): the interactive aria-label includes the base + the
+    // harvest affordance ("Press Enter to harvest"). Match robustly.
+    expect(canvas).toHaveAttribute('aria-label', expect.stringMatching(/^Capitalist tree\..*harvest/i));
     expect(canvas).toHaveAttribute('tabindex', '0');
     expect(canvas?.style.cursor).toBe('pointer');
   });
@@ -235,10 +236,7 @@ describe('TreeView (P4d React wrapper) — smoke', () => {
     );
     const canvas = container.querySelector('canvas');
     expect(canvas).toHaveAttribute('role', 'img');
-    expect(canvas).toHaveAttribute(
-      'aria-label',
-      'Procedural capitalist-tree visualization',
-    );
+    expect(canvas).toHaveAttribute('aria-label', expect.stringMatching(/^Procedural capitalist-tree visualization\./));
     expect(canvas).not.toHaveAttribute('tabindex');
     expect(canvas?.style.cursor).toBe('default');
   });

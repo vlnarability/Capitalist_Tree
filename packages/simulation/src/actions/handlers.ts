@@ -19,6 +19,7 @@ import type {
   HarvestLeavesAction,
   PlantSeedAction,
   CutDownTreeAction,
+  ReforestAction,
   HarvestResult,
   SimulationEvent,
   SetSpeedAction,
@@ -42,6 +43,7 @@ import {
   PROVISIONAL_PROGRESSION_LEGACY_POINTS_PER_SEED,
   PROVISIONAL_ECONOMY_AUTHORITY_ACCOUNT_ID,
   PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID,
+  PROVISIONAL_REFOREST_COST_MINOR,
   UnknownActionError,
 } from '@capitalist-tree/shared';
 import type { SystemResult } from '../systems/system.js';
@@ -90,6 +92,7 @@ import {
 import { applyPlayerEnvironmentalImpact } from '../environment/player-impact.js';
 import {
   unlockResearchHandler,
+  unlockEcoResearchHandler,
   activateTraitHandler,
   deactivateTraitHandler,
   prestigeResetHandler,
@@ -339,17 +342,28 @@ const harvestLeavesHandler: ActionListener<HarvestLeavesAction> = (state, action
 
   // P11 (W6 / RV4-F-H3): harvesting leaves is a light extraction — it nudges
   // the home region's industrialActivity (the player is harvesting the tree's
-  // production) and slightly reduces forestCoverage (canopy thinning). The
-  // impact is small per-leaf so casual harvesting is sustainable, but
-  // aggressive harvesting contributes to regional deforestation pressure.
-  const leavesHarvested = action.payload.requestedLeaves ?? 1;
+  // production) and slightly reduces forestCoverage (canopy thinning).
+  //
+  // W68 (playtest C1): the impact is now scaled by the FRACTION of foliage
+  // harvested (result.leavesHarvested / foliageBefore), NOT the raw leaf count.
+  // Pre-fix the impact was `0.002 * leavesHarvested` — a sustainable 3-leaf
+  // harvest on a 50-leaf sapling (6% of foliage) applied the same per-leaf
+  // pollution as a 25-leaf max-rate harvest on a 50-leaf tree. Over many
+  // sustainable harvests this accumulated enough industrialActivity to crash
+  // biodiversity 0.68→0.39 in 12 days of ECO play (the stewardship score fell
+  // 5→4 while the player was doing everything right). Scaling by fraction means
+  // a sustainable harvest (≤6% of foliage) has ~12× less impact than a max-
+  // rate harvest (50% of foliage), making eco-play genuinely net-positive.
+  // Aggressive harvesting + businesses still drive the destruction path.
+  const harvestFraction =
+    result.foliageBefore > 0 ? result.leavesHarvested / result.foliageBefore : 0;
   const withRegionalImpact = applyPlayerEnvironmentalImpact(next, {
     carbonEmissions: 0,
     waterConsumption: 0,
     soilDegradation: 0,
-    pollution: 0.002 * leavesHarvested,
-    landDisturbance: 0.003 * leavesHarvested,
-    biodiversityImpact: 0.001 * leavesHarvested,
+    pollution: 0.02 * harvestFraction,
+    landDisturbance: 0.03 * harvestFraction,
+    biodiversityImpact: 0.01 * harvestFraction,
   });
 
   return { state: withRegionalImpact, events };
@@ -795,12 +809,94 @@ const cutDownTreeHandler: ActionListener<CutDownTreeAction> = (state, action) =>
   return { state: next, events };
 };
 
+/**
+ * `reforest` action handler (W68 / playtest M1 — GDD §10 environmental
+ * restoration). Plants a second tree / restores habitat on the home region.
+ * The ONLY player lever on forest coverage (pre-fix it was purely derived
+ * from the single tree's canopy, stuck at 0.3 for saplings).
+ *
+ *   1. Debits `PROVISIONAL_REFOREST_COST_MINOR` ($50) from `player:personal`
+ *      → `authority` (sunk as a reforestation expense). Throws
+ *      `InsufficientFundsError` if the player can't afford it.
+ *   2. Calls `applyPlayerEnvironmentalImpact` with NEGATIVE impacts —
+ *      restoration: +forestCoverage (negative landDisturbance), +biodiversity
+ *      (negative biodiversityImpact), +soilHealth (negative soilDegradation),
+ *      -pollution (negative pollution), carbon sequestration (negative
+ *      carbonEmissions). The regional indicators persist + evolve via
+ *      evolveRegions.
+ *   3. Emits a `biology-notification` (code `reforested`) for player feedback.
+ *
+ * The EnvironmentSystem folds the home region's forest coverage into the
+ * global `env.forestCoverage` (takes the max) so the reforestation shows up
+ * in the UI + the stewardship score.
+ */
+const reforestHandler: ActionListener<ReforestAction> = (state, action) => {
+  const timestamp = action.payload.tick;
+  const cost = PROVISIONAL_REFOREST_COST_MINOR;
+
+  // Debit the player → authority (sunk as a reforestation expense). transfer()
+  // throws InsufficientFundsError if the balance is too low — the caller
+  // (executeAction) surfaces it. Uses the 'sink' category (money leaves
+  // circulation to pay for the planted tree / habitat work).
+  const afterPay = transfer(state, {
+    sourceAccount: PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID,
+    destinationAccount: PROVISIONAL_ECONOMY_AUTHORITY_ACCOUNT_ID,
+    amount: cost.toString(10),
+    category: 'sink',
+    description: `Reforest: planted a tree / restored habitat ($${Number(cost) / 100})`,
+    timestamp,
+    requestId: `reforest-${state.metadata.saveId}-${timestamp}`,
+  });
+
+  // Mirror player.personalCash so the header + Harvest panel read the new
+  // balance immediately (mirrors the harvest/labor pattern).
+  let next: GameState = afterPay;
+  const newBalance = next.economy.accounts.find(
+    (a) => a.id === PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID,
+  )?.balance;
+  if (newBalance !== undefined && newBalance !== next.player.personalCash) {
+    next = { ...next, player: { ...next.player, personalCash: newBalance } };
+  }
+
+  // Apply NEGATIVE environmental impacts (restoration). The
+  // applyPlayerEnvironmentalImpact function clamps each field to [0,1] and
+  // floors pollution at 0, so negative deltas raise indicators / clean
+  // pollution. The magnitudes are tuned so one planting gives a visible bump
+  // (~+0.05 forest coverage, ~+0.03 biodiversity) but reaching the Great
+  // Restoration target (>0.8) requires many plantings.
+  next = applyPlayerEnvironmentalImpact(next, {
+    carbonEmissions: -0.5,   // sequestration (a young tree absorbs CO₂)
+    waterConsumption: 0,
+    soilDegradation: -0.05,  // roots stabilize soil
+    pollution: -0.5,         // habitat restoration absorbs some pollution
+    landDisturbance: -0.1,   // +forest coverage (the planted tree)
+    biodiversityImpact: -0.1, // +biodiversity (new habitat)
+  });
+
+  const events: SimulationEvent[] = [
+    {
+      type: 'biology-notification',
+      at: timestamp,
+      payload: {
+        treeId: state.originalTree.id,
+        severity: 'info',
+        code: 'reforested',
+        message:
+          'Planted a tree + restored habitat on the home region. Forest coverage and biodiversity will rise over time.',
+      },
+    },
+  ];
+
+  return { state: next, events };
+};
+
 export const actionHandlers: Record<string, ActionListener> = {
   'no-op': noOp,
   'set-speed': setSpeed as ActionListener,
   'harvest-leaves': harvestLeavesHandler as ActionListener,
   'plant-seed': plantSeedHandler as ActionListener,
   'cut-down-tree': cutDownTreeHandler as ActionListener,
+  'reforest': reforestHandler as ActionListener,
   'apply-water': applyWaterHandler as ActionListener,
   'apply-fertilizer': applyFertilizerHandler as ActionListener,
   'purchase': purchaseHandler as ActionListener,
@@ -827,6 +923,7 @@ export const actionHandlers: Record<string, ActionListener> = {
   'restructure-ownership': restructureOwnershipHandler as ActionListener,
   // P9b: progression actions (TDD §5.7 / §11, GDD §11 / §12).
   'unlock-research': unlockResearchHandler as ActionListener,
+  'unlock-eco-research': unlockEcoResearchHandler as ActionListener,
   'activate-trait': activateTraitHandler as ActionListener,
   'deactivate-trait': deactivateTraitHandler as ActionListener,
   'prestige-reset': prestigeResetHandler as ActionListener,

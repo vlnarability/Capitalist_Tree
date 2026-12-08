@@ -42,6 +42,7 @@ import {
   PROVISIONAL_ECONOMY_AUTHORITY_ACCOUNT_ID,
   PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID,
   PROVISIONAL_ECONOMY_CATEGORY_ISSUANCE,
+  PROVISIONAL_ECONOMY_CATEGORY_HARVEST,
   DAYS_PER_YEAR,
 } from '@capitalist-tree/shared';
 import {
@@ -354,12 +355,23 @@ export function requestIssuance(
       ],
     };
   }
+  // W68 (playtest C4): categorize harvest-driven issuances as 'harvest' so the
+  // Transactions panel reads "Harvest +$75.00" instead of the opaque "Issuance".
+  // The `request.source` field is set to 'harvest-leaves' by the biology harvest
+  // function (harvest.ts:151); labor issuances and other generic issuances keep
+  // the default 'issuance' category. The monetary mechanics are identical —
+  // this is purely a UI-facing label refinement.
+  const isHarvestIssuance = request.source === 'harvest-leaves';
   const nextState = transfer(state, {
     sourceAccount: PROVISIONAL_ECONOMY_AUTHORITY_ACCOUNT_ID,
     destinationAccount,
     amount: netAmount.toString(10),
-    category: PROVISIONAL_ECONOMY_CATEGORY_ISSUANCE,
-    description: `Issuance from harvest (tree=${request.treeId}, source=${request.source}; gross ${amount.toString(10)}, fee ${feeAmount.toString(10)} @ ${feeFraction})`,
+    category: isHarvestIssuance
+      ? PROVISIONAL_ECONOMY_CATEGORY_HARVEST
+      : PROVISIONAL_ECONOMY_CATEGORY_ISSUANCE,
+    description: isHarvestIssuance
+      ? `Harvest (tree=${request.treeId}; ${netAmount.toString(10)} minor units → player:personal)`
+      : `Issuance from harvest (tree=${request.treeId}, source=${request.source}; gross ${amount.toString(10)}, fee ${feeAmount.toString(10)} @ ${feeFraction})`,
     timestamp,
     requestId,
   });

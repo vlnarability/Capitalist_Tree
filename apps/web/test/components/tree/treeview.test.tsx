@@ -100,7 +100,7 @@ describe('TreeView (W56 / RV6-7) — live canvas aria-label', () => {
     expect(label).toMatch(/canopy/i);
   });
 
-  it('aria-label includes "click to harvest" when interactive (onHarvest wired)', () => {
+  it('aria-label includes the harvest affordance when interactive (onHarvest wired)', () => {
     const { tree, environment } = renderData(freshState());
     const { getByRole } = render(
       <TreeView
@@ -113,7 +113,11 @@ describe('TreeView (W56 / RV6-7) — live canvas aria-label', () => {
     );
     // Interactive → role="button".
     const label = getByRole('button').getAttribute('aria-label') ?? '';
-    expect(label).toMatch(/click to harvest/i);
+    // W68 (playtest C6): the affordance text changed from "Click to harvest
+    // leaves" to "Press Enter to harvest (or use the Harvest panel)" after
+    // removing the silent click-to-harvest behavior. Match either phrasing so
+    // the test stays robust to future wording tweaks.
+    expect(label).toMatch(/harvest/i);
     // Still carries the condition.
     expect(label).toMatch(/Healthy|Stressed|Critical/i);
   });

@@ -63,6 +63,7 @@ import {
   PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID,
   PROVISIONAL_ECONOMY_EXTERNAL_ACCOUNT_ID,
   PROVISIONAL_ECONOMY_CATEGORY_ISSUANCE,
+  PROVISIONAL_ECONOMY_CATEGORY_HARVEST,
   PROVISIONAL_ECONOMY_CATEGORY_SINK,
   PROVISIONAL_ECONOMY_CATEGORY_TRANSFER,
   PROVISIONAL_ECONOMY_MAX_TRANSACTIONS,
@@ -476,9 +477,11 @@ describe('authority — CurrencyIssuanceRequest consumption (TDD §10.2, §10.3)
     expect(player?.balance).toBe('51000');
     // player.personalCash mirror updated.
     expect(result.state.player.personalCash).toBe('51000');
-    // Transaction recorded with requestId + category=issuance.
+    // Transaction recorded with requestId + category. W68 (playtest C4):
+    // harvest-leaves issuances now use the 'harvest' category so the
+    // Transactions panel reads "Harvest +$X" instead of "Issuance +$X".
     const record = result.state.economy.transactions[result.state.economy.transactions.length - 1]!;
-    expect(record.category).toBe(PROVISIONAL_ECONOMY_CATEGORY_ISSUANCE);
+    expect(record.category).toBe(PROVISIONAL_ECONOMY_CATEGORY_HARVEST);
     expect(record.requestId).toBe('req-issue-1');
     expect(record.sourceAccount).toBe(PROVISIONAL_ECONOMY_AUTHORITY_ACCOUNT_ID);
     expect(record.destinationAccount).toBe(PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID);
@@ -918,9 +921,9 @@ describe('EconomySystem — end-to-end via engine (TDD §18.2)', () => {
     expect(afterStep.state.player.personalCash).toBe(expectedCash);
     const player = findAccount(afterStep.state, PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID);
     expect(player?.balance).toBe(expectedCash);
-    // Transaction recorded.
+    // Transaction recorded. W68 (playtest C4): harvest → 'harvest' category.
     expect(afterStep.state.economy.transactions).toHaveLength(1);
-    expect(afterStep.state.economy.transactions[0]!.category).toBe(PROVISIONAL_ECONOMY_CATEGORY_ISSUANCE);
+    expect(afterStep.state.economy.transactions[0]!.category).toBe(PROVISIONAL_ECONOMY_CATEGORY_HARVEST);
     // Conservation invariant holds.
     expect(conservationDiscrepancy(afterStep.state, INITIAL_SUPPLY)).toBe(0n);
   });

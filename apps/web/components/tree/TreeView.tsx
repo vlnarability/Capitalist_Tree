@@ -121,7 +121,7 @@ function buildCanvasAriaLabel(
   const state = !tree.alive
     ? 'Dead'
     : `${tier.label}, ${canopyFullness(tree.foliageDensity)}`;
-  const action = interactive ? '. Click to harvest leaves.' : '';
+  const action = interactive ? '. Press Enter to harvest (or use the Harvest panel).' : '';
   return `${base}. ${state}. ${season}, ${weather}${action}`;
 }
 

@@ -48,6 +48,7 @@ import type {
   HireEmployeesAction,
   LayOffEmployeesAction,
   PlantSeedAction,
+  ReforestAction,
   LivingExpenseCategory,
   OperateBusinessAction,
   PayExpenseAction,
@@ -71,6 +72,7 @@ import type {
   TakeLoanAction,
   TriggerEventAction,
   UnlockResearchAction,
+  UnlockEcoResearchAction,
 } from '@capitalist-tree/shared';
 import {
   PROVISIONAL_LABOR_MAX_HOURS_PER_SHIFT,
@@ -169,6 +171,22 @@ export function plantSeed(treeId: string, tick: number): PlantSeedAction {
   return {
     type: 'plant-seed',
     payload: { treeId, tick },
+  };
+}
+
+/**
+ * Build a `reforest` action (W68 / playtest M1 — plant a second tree / restore
+ * habitat). Costs $50 (PROVISIONAL_REFOREST_COST_MINOR) + bumps the home
+ * region's forest coverage / biodiversity / soil health. The ONLY player lever
+ * on forest coverage. `tick` is the current sim second (deterministic event at).
+ */
+export function reforest(tick: number): ReforestAction {
+  if (!Number.isInteger(tick) || tick < 0) {
+    throw new Error(`reforest: tick must be a non-negative integer (got ${tick}).`);
+  }
+  return {
+    type: 'reforest',
+    payload: { tick },
   };
 }
 
@@ -606,6 +624,18 @@ export function unlockResearch(researchNodeId: string, tick: number): UnlockRese
     throw new Error('unlockResearch: researchNodeId must be a non-empty string.');
   }
   return { type: 'unlock-research', payload: { researchNodeId, tick } };
+}
+
+/**
+ * Build an `unlock-eco-research` action (W68 / playtest M2 — cash-funded env
+ * research). Unlocks an environment-category research node using cash instead
+ * of genetic-legacy points. `tick` is the current sim second.
+ */
+export function unlockEcoResearch(researchNodeId: string, tick: number): UnlockEcoResearchAction {
+  if (!researchNodeId) {
+    throw new Error('unlockEcoResearch: researchNodeId must be a non-empty string.');
+  }
+  return { type: 'unlock-eco-research', payload: { researchNodeId, tick } };
 }
 
 /**

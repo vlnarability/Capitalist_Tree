@@ -42,3 +42,9 @@ export {
   type NotificationsPanelProps,
   ACTIONABLE_NOTIFICATION_CODES,
 } from './NotificationsPanel';
+// W68 (playtest M6): top-level alert banner for active pest/disease/blight
+// threats on the Tree tab. Returns null when no active threats exist.
+export { TreeThreatBanner } from './TreeThreatBanner';
+// W68 (playtest M5): transient floating "+N"/"−N" next to the AestheticMeter
+// when the stewardship score changes. Returns null when no change detected.
+export { StewardshipDelta } from './StewardshipDelta';

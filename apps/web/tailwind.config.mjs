@@ -78,6 +78,19 @@ export default {
         '2xl': 'calc(var(--ct-radius) * 4)',
         '3xl': 'calc(var(--ct-radius) * 6)',
       },
+      // W68 (playtest M5): the stewardship-delta float animation. The "+N"/"−N"
+      // rises ~16px and fades out over 1.8s so the player sees the score change
+      // direction + magnitude before it disappears.
+      keyframes: {
+        'stewardship-delta': {
+          '0%': { opacity: '0', transform: 'translateY(0)' },
+          '15%': { opacity: '1', transform: 'translateY(-4px)' },
+          '100%': { opacity: '0', transform: 'translateY(-16px)' },
+        },
+      },
+      animation: {
+        'stewardship-delta': 'stewardship-delta 1.8s ease-out forwards',
+      },
     },
   },
   plugins: [],

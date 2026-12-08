@@ -222,11 +222,12 @@ describe('game-store (P5a) — dispatch routes through engine.executeAction', ()
     expect(after.player.personalCash).toBe(expectedCash);
     // The queue was drained inline — nothing deferred to a future tick.
     expect(after.originalTree.pendingIssuances).toEqual([]);
-    // A transaction was logged (so the Transactions panel surfaces it) with
-    // the issuance category.
+    // A transaction was logged (so the Transactions panel surfaces it). W68
+    // (playtest C4): harvest-driven issuances now use the 'harvest' category
+    // so the panel reads "Harvest +$X" instead of the opaque "Issuance +$X".
     expect(after.economy.transactions.length).toBeGreaterThan(txnsBefore);
     expect(after.economy.transactions[after.economy.transactions.length - 1]!.category).toBe(
-      'issuance',
+      'harvest',
     );
     // A transaction-recorded event was emitted (the panel could also react to
     // the event if it chose to).

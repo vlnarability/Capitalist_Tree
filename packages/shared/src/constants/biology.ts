@@ -441,6 +441,14 @@ export const PROVISIONAL_BIOLOGY_WEAR_DEATH_THRESHOLD = 6.0;
 // currency-producing tree. Tunable per GDD §17.
 export const PROVISIONAL_TIMBER_VALUE_PER_BIOMASS_MINOR: bigint = 5000n;
 
+// W68 (playtest M1): cost of the `reforest` action — planting a second tree /
+// restoring habitat on the home region. $50 (5000 minor units) per planting.
+// Tuned so it's affordable from early game (~1 harvest's worth of cash at the
+// default $25/leaf) but meaningful enough that mass-reforestation (needed to
+// push forest coverage from 0.3 → 0.8 for the Great Restoration ending) is a
+// multi-hundred-dollar commitment. PROVISIONAL — tune per playtesting.
+export const PROVISIONAL_REFOREST_COST_MINOR: bigint = 5000n;
+
 // PROVISIONAL (W59 / GDD §5.6 — wear recovery).
 //
 // Pre-W59, `tree.wear` was strictly monotonic — it NEVER decayed. Ambient
