@@ -64,6 +64,12 @@ export function WelcomePanel({ className }: WelcomePanelProps = {}): ReactElemen
     try {
       if (typeof window !== 'undefined') {
         window.localStorage.setItem(WELCOME_KEY, '1');
+        // Notify the TutorialPointer (and any other first-launch coachmark)
+        // that the Welcome modal has been dismissed. The tutorial checks
+        // localStorage only on its own mount, so without this signal it would
+        // never show on a fresh launch (Welcome is up at mount time, so the
+        // flag is unset when the tutorial effect first runs).
+        window.dispatchEvent(new CustomEvent('ct-welcome-dismissed'));
       }
     } catch {
       // localStorage unavailable — in-memory dismissal still works this session.

@@ -71,6 +71,7 @@
  * evolution independently. This system is the single engine-side driver.
  */
 import type { GameState, SimulationEvent } from '@capitalist-tree/shared';
+import { PLAYER_HOME_REGION_ID } from '@capitalist-tree/shared';
 import { BATTERY } from '@capitalist-tree/content';
 import type { System, SystemContext, SystemResult } from './system.js';
 import {
@@ -342,7 +343,19 @@ export const environmentSystem: System = {
 
     // 2. Derive forestCoverage from the originalTree's biology outputs.
     //    READ ONLY — does not modify TreeState.
-    env.forestCoverage = deriveForestCoverage(next.originalTree);
+    //    W68 (playtest M1): take the MAX of the tree-derived coverage and the
+    //    home region's forest coverage so the `reforest` action (which bumps
+    //    the regional coverage) shows up in the global indicator. Pre-fix
+    //    env.forestCoverage was purely a function of the single tree's canopy,
+    //    so planting trees had no effect on the displayed coverage or the
+    //    stewardship score — the Great Restoration ending was unreachable.
+    const treeCoverage = deriveForestCoverage(next.originalTree);
+    const homeRegion = next.eventState.global.regions.find(
+      (r) => r.id === PLAYER_HOME_REGION_ID,
+    );
+    env.forestCoverage = homeRegion
+      ? Math.max(treeCoverage, homeRegion.forestCoverage)
+      : treeCoverage;
 
     // 3. Atmosphere.
     env.atmosphere = stepAtmosphere(env, dtSeconds);

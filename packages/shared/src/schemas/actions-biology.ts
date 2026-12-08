@@ -96,3 +96,38 @@ export const cutDownTreeActionSchema = z.object({
   }),
 });
 export type CutDownTreeAction = z.infer<typeof cutDownTreeActionSchema>;
+
+/**
+ * `reforest` action (W68 / playtest M1 — GDD §10 environmental restoration).
+ *
+ * Plants a second tree / restores habitat on the home region. The ONLY player
+ * lever on forest coverage — pre-fix forest coverage was purely derived from the
+ * single original tree's canopy, stuck at 0.3 for any sapling (age < 90 days),
+ * with no action the player could take to raise it. For an eco game this was the
+ * most glaring gap: the Great Restoration ending (forest coverage > 0.8) was
+ * unreachable from a sapling start.
+ *
+ * The handler (`packages/simulation/src/actions/handlers.ts reforestHandler`):
+ *   1. Debits `PROVISIONAL_REFOREST_COST_MINOR` from `player:personal` →
+ *      `authority` (sunk as a reforestation expense). Rejects with
+ *      InsufficientFundsError if the player can't afford it.
+ *   2. Calls `applyPlayerEnvironmentalImpact` with NEGATIVE impacts (restoration:
+ *      +forestCoverage, +biodiversity, +soilHealth, -pollution, carbon
+ *      sequestration). The regional indicators persist + evolve via evolveRegions.
+ *   3. The EnvironmentSystem folds the home region's forest coverage into the
+ *      global `env.forestCoverage` (takes the max of the tree-derived coverage
+ *      and the regional coverage) so the reforestation shows up in the UI +
+ *      the stewardship score.
+ *   4. Emits a `biology-notification` (code `reforested`) so the player sees
+ *      confirmation.
+ *
+ * `tick` is the deterministic simulation second for the event `at` timestamp.
+ */
+export const reforestActionSchema = z.object({
+  type: z.literal('reforest'),
+  payload: z.object({
+    /** Simulation second at which the reforesting runs (deterministic event `at`). */
+    tick: z.number().int().nonnegative(),
+  }),
+});
+export type ReforestAction = z.infer<typeof reforestActionSchema>;

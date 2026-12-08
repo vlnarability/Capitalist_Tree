@@ -80,6 +80,14 @@ export const PROVISIONAL_ECONOMY_CATEGORY_PURCHASE = 'purchase';
 export const PROVISIONAL_ECONOMY_CATEGORY_EXPENSE = 'expense';
 export const PROVISIONAL_ECONOMY_CATEGORY_TAX = 'tax';
 export const PROVISIONAL_ECONOMY_CATEGORY_FEE = 'fee';
+// W68 (playtest C4): harvest-driven issuances are categorized as 'harvest' so
+// the Transactions panel shows "Harvest +$75.00" instead of the opaque
+// "Issuance +$75.00". Pre-fix every harvest credited cash via a generic
+// CurrencyIssuanceRequest, which the authority recorded with the 'issuance'
+// category — semantically accurate (it IS an issuance) but illegible to a
+// player reading their transaction log. The 'harvest' category is a UI-facing
+// refinement of 'issuance'; the monetary mechanics are identical.
+export const PROVISIONAL_ECONOMY_CATEGORY_HARVEST = 'harvest';
 
 // ============================================================================
 // P3b — Market pricing + inflation index (TDD §10.6, GDD §8.5, §6.3).

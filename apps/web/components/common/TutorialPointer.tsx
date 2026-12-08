@@ -54,14 +54,35 @@ export function TutorialPointer(): ReactElement | null {
 
   // Show on first launch (welcome dismissed + tutorial not seen). Deferred one
   // frame so the Economy tab's labor-button has rendered.
+  // The tutorial also listens for the 'ct-welcome-dismissed' custom event
+  // (dispatched by WelcomePanel.dismiss) so it shows immediately when the
+  // player closes the Welcome modal — pre-fix the effect only checked
+  // localStorage once on mount, and since Welcome is up at mount time the
+  // flag was always unset then, so the tutorial NEVER showed on a fresh launch.
   useEffect(() => {
-    const dismissed = readFlag(WELCOME_KEY);
-    const seen = readFlag(TUTORIAL_KEY);
-    if (dismissed && !seen) {
-      const t = window.setTimeout(() => setVisible(true), 300);
-      return () => window.clearTimeout(t);
-    }
-    return;
+    let timeoutId: number | undefined;
+    const check = (): void => {
+      const dismissed = readFlag(WELCOME_KEY);
+      const seen = readFlag(TUTORIAL_KEY);
+      if (dismissed && !seen) {
+        timeoutId = window.setTimeout(() => setVisible(true), 300);
+      }
+    };
+    check();
+    const onWelcomeDismissed = (): void => {
+      if (timeoutId !== undefined) {
+        window.clearTimeout(timeoutId);
+        timeoutId = undefined;
+      }
+      check();
+    };
+    window.addEventListener('ct-welcome-dismissed', onWelcomeDismissed);
+    return () => {
+      if (timeoutId !== undefined) {
+        window.clearTimeout(timeoutId);
+      }
+      window.removeEventListener('ct-welcome-dismissed', onWelcomeDismissed);
+    };
   }, []);
 
   // Position the callout relative to the Work button + track it on

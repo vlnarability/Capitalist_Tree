@@ -87,6 +87,7 @@ import {
   WeatherDisplay,
   SpeedControls,
   NotificationsPanel,
+  TreeThreatBanner,
   useTreeConditionTone,
 } from '../components/dashboard';
 import { BiologyPanel, EnvironmentPanel } from '../components/environment';
@@ -95,6 +96,7 @@ import {
   HarvestControls,
   LaborControls,
   SeedControls,
+  ReforestControls,
   PurchaseControls,
   TradePanel,
   CurrencyCosmeticPicker,
@@ -201,7 +203,7 @@ export default function HomePage(): ReactElement {
   }, []);
   useEffect(() => {
     if (!saveToast) return;
-    const t = setTimeout(() => setSaveToast(false), 2000);
+    const t = setTimeout(() => setSaveToast(false), 2500);
     return () => clearTimeout(t);
   }, [saveToast]);
 
@@ -222,9 +224,18 @@ export default function HomePage(): ReactElement {
     return buildEnvironmentRenderData(worldState, clockState);
   }, [worldState, clockState]);
 
-  // Click-to-harvest (GDD §5.4). The banner tree stays the focal click target:
-  //   - hit (LeafHit)  → pluck exactly that leaf.
-  //   - undefined      → keyboard activation → harvest the sustainable batch.
+  // Click-to-harvest (GDD §5.4). The banner tree is the focal click target:
+  //   - hit (LeafHit)  → REMOVED: pre-fix a leaf click silently harvested
+  //     exactly 1 leaf with no confirmation, no toast, no inline feedback —
+  //     the player couldn't tell anything happened (the cash ticked up but
+  //     the UX was silent + the canopy shrank by 1 with no explanation).
+  //     Playtest feedback: "either add a confirmation tooltip or remove the
+  //     click-to-harvest behavior entirely." Removed: a leaf click is now a
+  //     no-op. Use the Harvest panel (Economy tab) to choose an amount.
+  //   - undefined      → keyboard activation (Enter/Space on the focused
+  //     canvas) → harvest the sustainable batch. This is an intentional,
+  //     accessible action (the canvas is role="button" + tabIndex=0), so it
+  //     stays.
   //   - null           → miss (trunk/sky/ground) → no-op.
   // The engine caps to actual foliage + the species' maximumHarvestFraction.
   const dispatch = useGameStore((s) => s.dispatch);
@@ -236,7 +247,9 @@ export default function HomePage(): ReactElement {
       if (!tree || !clock || !world || !tree.alive) return;
       if (hit === null) return; // miss
       if (hit) {
-        dispatch(harvest(tree.id, 1));
+        // Leaf click — no-op (see comment above). The Harvest panel is the
+        // intentional harvest UI; clicking the canvas no longer silently
+        // plucks a leaf.
         return;
       }
       const species: TreeSpecies | undefined = findSpeciesById(tree.speciesId);
@@ -350,7 +363,7 @@ export default function HomePage(): ReactElement {
       <div
         className="ct-tree-plate"
         data-testid="tree-banner"
-        aria-label="The original tree — click a leaf to harvest"
+        aria-label="The original tree — press Enter to harvest (use the Harvest panel on the Economy tab to choose an amount)"
       >
         <TreeView
           tree={treeRenderData}
@@ -409,17 +422,23 @@ export default function HomePage(): ReactElement {
             data-testid="tab-content"
           >
         {activeTab === 'tree' ? (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-            <Panel title="Condition" tone={treeTone ?? 'slate'}>
-              <TreeConditionSummary />
-            </Panel>
-            <Panel title="Biology" tone="emerald" hint="GDD §5">
-              <BiologyPanel />
-            </Panel>
-            <Panel title="Environment" hint="GDD §13.3">
-              <EnvironmentPanel />
-            </Panel>
-          </div>
+          <>
+            {/* W68 (playtest M6): top-level alert banner for active
+                pest/disease/blight threats. Renders null when no active
+                threats exist, so the Tree tab is unchanged on a healthy tree. */}
+            <TreeThreatBanner />
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+              <Panel title="Condition" tone={treeTone ?? 'slate'}>
+                <TreeConditionSummary />
+              </Panel>
+              <Panel title="Biology" tone="emerald" hint="GDD §5">
+                <BiologyPanel />
+              </Panel>
+              <Panel title="Environment" hint="GDD §13.3">
+                <EnvironmentPanel />
+              </Panel>
+            </div>
+          </>
         ) : null}
         {activeTab === 'economy' ? (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -437,6 +456,9 @@ export default function HomePage(): ReactElement {
             </Panel>
             <Panel title="Genetic Legacy" tone="amber" hint="GDD §11.2">
               <SeedControls />
+            </Panel>
+            <Panel title="Reforest" tone="emerald" hint="GDD §10">
+              <ReforestControls />
             </Panel>
             <Panel title="Markets" hint="GDD §8.5">
               <PurchaseControls />
@@ -518,9 +540,19 @@ export default function HomePage(): ReactElement {
         <div className="ct-status-actions">
           <Button
             onClick={() => {
-              loop.save().then((r) => {
-                if (r.ok) setSaveToast(true);
-              });
+              // Fire the toast optimistically on click so the player gets
+              // IMMEDIATE feedback that the save was triggered (pre-fix the
+              // toast only appeared after the async save resolved ~200ms later,
+              // which read as "no feedback" in playtesting). If the save then
+              // fails, a critical notification is pushed by useSimulationLoop
+              // and the toast is cleared.
+              setSaveToast(true);
+              loop
+                .save()
+                .then((r) => {
+                  if (!r.ok) setSaveToast(false);
+                })
+                .catch(() => setSaveToast(false));
             }}
             data-testid="save-button"
           >
@@ -538,14 +570,18 @@ export default function HomePage(): ReactElement {
       <ParticleFlourishes />
 
       {/* Transient "Saved" toast — fired on a successful Save (save() resolves
-          with `{ ok: true }`). Auto-hides after 2s via the effect above. */}
+          with `{ ok: true }`). Auto-hides after 2.5s via the effect above.
+          Rendered prominently (icon + bold text + high contrast) so the player
+          always sees the feedback. Pre-fix the toast was easy to miss in
+          playtesting — it appeared ~200ms after the click (async) + sat low. */}
       {saveToast ? (
         <div
-          className="pointer-events-none fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded border border-ink/30 bg-parchment px-4 py-2 text-sm text-ink shadow-lg"
+          className="pointer-events-none fixed bottom-24 left-1/2 z-[60] -translate-x-1/2 rounded-md border-2 border-leaf bg-parchment px-5 py-3 text-base font-semibold text-leaf-dark shadow-xl"
           role="status"
           aria-live="polite"
           data-testid="save-toast"
         >
+          <span className="mr-2">✓</span>
           Saved
         </div>
       ) : null}

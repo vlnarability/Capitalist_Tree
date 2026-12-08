@@ -406,7 +406,12 @@ export function evolveRegions(
       region.waterAvailability + recovery * (1 - region.waterAvailability) - pollutionStress * 0.5,
     );
     const forestCoverage = clamp01(
-      region.forestCoverage + recovery * (1 - region.forestCoverage) - pollutionStress * 0.3,
+      // W68 (playtest C1): reduced the passive forestCoverage decline from
+      // 0.3 → 0.2 so eco-play (solar panels, sustainable harvesting) can keep
+      // forest coverage net-positive. The destruction path still works — it's
+      // driven by player industrialActivity (businesses, clear-cutting), not
+      // background decline.
+      region.forestCoverage + recovery * (1 - region.forestCoverage) - pollutionStress * 0.2,
     );
 
     // Biodiversity — collapse below the extinction threshold is very hard to
@@ -415,8 +420,13 @@ export function evolveRegions(
     // normal rate (W65) + the global speciesExtinctionRate ratchets up.
     let biodiversity: number;
     if (region.biodiversity >= PROVISIONAL_SPECIES_EXTINCTION_THRESHOLD) {
+      // W68 (playtest C1): reduced the passive biodiversity decline from
+      // 0.4 → 0.3 so eco-play can sustain biodiversity above 0.5. Pre-fix the
+      // 0.4 coefficient + background pollution crashed biodiversity 0.68→0.39
+      // in 12 days of sustainable play, making the Great Restoration ending
+      // unreachable from a sapling start.
       biodiversity = clamp01(
-        region.biodiversity + biodiversityRecovery * (1 - region.biodiversity) - pollutionStress * 0.4,
+        region.biodiversity + biodiversityRecovery * (1 - region.biodiversity) - pollutionStress * 0.3,
       );
     } else {
       // W65: below the extinction threshold, recovery is NOT strictly
@@ -427,7 +437,7 @@ export function evolveRegions(
       // collapse remains costly.
       const slowRecovery = biodiversityRecovery * PROVISIONAL_EVENT_EXTINCTION_RECOVERY_FACTOR;
       biodiversity = clamp01(
-        region.biodiversity + slowRecovery * (1 - region.biodiversity) - pollutionStress * 0.4,
+        region.biodiversity + slowRecovery * (1 - region.biodiversity) - pollutionStress * 0.3,
       );
     }
     if (biodiversity < PROVISIONAL_SPECIES_EXTINCTION_THRESHOLD) {

@@ -22,14 +22,18 @@
  */
 import { useState, type ReactElement } from 'react';
 import { RESEARCH_NODES, GENETIC_TRAITS } from '@capitalist-tree/content';
+import { effectiveResearchCost } from '@capitalist-tree/simulation';
+import { PROVISIONAL_ECO_RESEARCH_CASH_PER_GL_POINT } from '@capitalist-tree/shared';
 import { useGameStore } from '../../stores/game-store';
 import {
   unlockResearch,
+  unlockEcoResearch,
   activateTrait,
   deactivateTrait,
   prestigeReset,
   recordHistoricalEvent,
 } from '../../lib/actions';
+import { formatMoneyFromStr } from '../../lib/format/money';
 import { Button } from '../common/Button';
 
 export interface ProgressionPanelProps {
@@ -46,6 +50,7 @@ export function ProgressionPanel({ className }: ProgressionPanelProps = {}): Rea
   const legacyPoints = BigInt(progression.prestige.geneticLegacyPoints);
   const generation = progression.prestige.currentGeneration;
   const nowTick = simState.clock.elapsedSeconds;
+  const personalCash = simState.player.personalCash;
 
   // Research node state lookup (which nodes are unlocked).
   const nodeState = new Map(progression.research.nodes.map((n) => [n.id, n]));
@@ -56,6 +61,10 @@ export function ProgressionPanel({ className }: ProgressionPanelProps = {}): Rea
   const onUnlock = (nodeId: string, cost: string) => {
     if (BigInt(cost) > legacyPoints) return;
     dispatch(unlockResearch(nodeId, nowTick));
+  };
+  // W68 (playtest M2): cash-funded unlock for environment-category nodes.
+  const onUnlockEco = (nodeId: string) => {
+    dispatch(unlockEcoResearch(nodeId, nowTick));
   };
   const onActivate = (traitId: string) => {
     dispatch(activateTrait(traitId));
@@ -120,6 +129,16 @@ export function ProgressionPanel({ className }: ProgressionPanelProps = {}): Rea
               (p) => nodeState.get(p)?.unlocked ?? false,
             );
             const canUnlock = !unlocked && affordable && prereqMet;
+            // W68 (playtest M2): environment-category nodes can also be
+            // unlocked with CASH (the early-game eco path, no prestige needed).
+            const isEcoNode = def.category === 'environment';
+            const ecoCashCostMinor =
+              isEcoNode && !unlocked
+                ? effectiveResearchCost(def) * PROVISIONAL_ECO_RESEARCH_CASH_PER_GL_POINT
+                : 0n;
+            const ecoCashStr = ecoCashCostMinor.toString(10);
+            const canAffordEco =
+              isEcoNode && !unlocked && prereqMet && BigInt(personalCash) >= ecoCashCostMinor;
             return (
               <li
                 key={def.id}
@@ -128,13 +147,27 @@ export function ProgressionPanel({ className }: ProgressionPanelProps = {}): Rea
                 <div className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-ink">{def.name}</span>
                   <span className="text-xs tabular-nums text-ink-2">
-                    {unlocked ? '✓ Unlocked' : `Cost ${def.cost}`}
+                    {unlocked
+                      ? '✓ Unlocked'
+                      : `Cost ${def.cost} GL${isEcoNode ? ` · or ${formatMoneyFromStr(ecoCashStr)} cash` : ''}`}
                   </span>
                 </div>
                 {!unlocked && (
-                  <Button tone={canUnlock ? 'active' : 'default'} disabled={!canUnlock} onClick={() => onUnlock(def.id, def.cost)}>
-                    Unlock
-                  </Button>
+                  <div className="flex items-center gap-1.5">
+                    <Button tone={canUnlock ? 'active' : 'default'} disabled={!canUnlock} onClick={() => onUnlock(def.id, def.cost)}>
+                      Unlock
+                    </Button>
+                    {isEcoNode ? (
+                      <Button
+                        tone={canAffordEco ? 'active' : 'default'}
+                        disabled={!canAffordEco}
+                        onClick={() => onUnlockEco(def.id)}
+                        data-testid={`eco-unlock-${def.id}`}
+                      >
+                        ${Number(ecoCashCostMinor) / 100}
+                      </Button>
+                    ) : null}
+                  </div>
                 )}
               </li>
             );

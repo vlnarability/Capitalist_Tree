@@ -76,6 +76,15 @@ export const PROVISIONAL_PRESTIGE_PRESERVED_RESOURCES = 0.5;
 // where `tier` = the node's prerequisite depth.
 export const PROVISIONAL_RESEARCH_COST_MULTIPLIER = 0.25;
 
+// W68 (playtest M2): the cash cost (minor units) per genetic-legacy-point of
+// an environment-category research node unlocked via the `unlock-eco-research`
+// action (the early-game cash path). $10 (1000 minor) per GL point → Carbon
+// Capture (22 pts) = $220, Soil Restoration (16 pts) = $160, Biodiversity
+// Enhancement (24 pts) = $240. Affordable from mid-game (~a few harvests +
+// labor shifts) without prestige. The GL-point path remains available at no
+// cash cost for players who prestige. PROVISIONAL — tune per playtesting.
+export const PROVISIONAL_ECO_RESEARCH_CASH_PER_GL_POINT: bigint = 1000n;
+
 // PROVISIONAL (GDD §17: Prestige and Generational Progression — §11.2)
 //
 // Default magnitude (0–1) at which a genetic trait is expressed when the

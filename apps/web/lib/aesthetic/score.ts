@@ -42,6 +42,15 @@ const ECO_THRESHOLD = 0.5;
 /**
  * Compute the sustainability score (0–10, integer) for a game state. Pure —
  * no side effects, deterministic. Returns 5 for the pristine initial state.
+ *
+ * W68 (playtest C2): added an `ecoActionBonus` term (+0..2) that rewards
+ * eco-positive ACTIONS, not just the absence of harm. Pre-fix the score only
+ * penalized degradation — a player who bought solar panels, kept harvests
+ * sustainable, and maintained high biodiversity saw their score STAY at 5 (or
+ * drop if background decline pushed biodiversity below 0.5). The bonus comes
+ * from owned eco-positive equipment (negative carbonEmissions = sequestration)
+ * + a small bonus for biodiversity above the restoration target (0.8). This
+ * makes the score actually go UP for eco-play, as playtest feedback demanded.
  */
 export function computeSustainabilityScore(state: GameState): number {
   const tree = state.originalTree;
@@ -77,7 +86,27 @@ export function computeSustainabilityScore(state: GameState): number {
     clamp(env.landUse.degraded, 0, 1) * 0.5;
   const ecoDamagePenalty = clamp(ecoDamageRaw, 0, 1) * 2.5;
 
-  const score = 5 + canopyGrowthBonus - canopyLossPenalty - ecoDamagePenalty;
+  // --- W68 (playtest C2): eco-action bonus → up to +2.
+  // Rewards eco-positive ACTIONS the player has taken:
+  //   1. Owned eco-positive equipment (negative carbonEmissions = net
+  //      sequestration). A Solar Panel (CO₂ -0.20) gives +0.20; ~10 panels
+  //      cap the equipment portion at +1.5.
+  //   2. Biodiversity well above the Great Restoration target (≥ 0.85) gives
+  //      +0.5 — a visible stewardship reward as the player exceeds the eco
+  //      ending's 0.8 threshold. 0.85 (not 0.8) so the pristine-start fixture
+  //      (biodiversity 0.8) doesn't trip the bonus + break the "pristine = 5"
+  //      anchor.
+  let sequestration = 0;
+  for (const auto of state.automation ?? []) {
+    if (!auto.enabled) continue;
+    const carbon = auto.environmentalImpact?.carbonEmissions ?? 0;
+    if (carbon < 0) sequestration += -carbon; // negative emissions = sequestration
+  }
+  const equipmentBonus = clamp(sequestration, 0, 1.5);
+  const restorationBonus = env.biodiversity.index >= 0.85 ? 0.5 : 0;
+  const ecoActionBonus = equipmentBonus + restorationBonus;
+
+  const score = 5 + canopyGrowthBonus - canopyLossPenalty - ecoDamagePenalty + ecoActionBonus;
   return clamp(Math.round(score), 0, 10);
 }
 

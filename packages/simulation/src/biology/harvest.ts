@@ -28,6 +28,10 @@ import type {
 import {
   PROVISIONAL_BIOLOGY_HARVEST_STRESS_PER_LEAF_FRACTION,
   PROVISIONAL_BIOLOGY_SUSTAINABLE_HARVEST_SAFETY_MARGIN,
+  PROVISIONAL_BIOLOGY_DAY_LIGHT_FACTOR,
+  PROVISIONAL_BIOLOGY_NIGHT_PHOTOSYNTHESIS_FRACTION,
+  PROVISIONAL_DAY_START_FRACTION,
+  PROVISIONAL_DAY_END_FRACTION,
 } from '@capitalist-tree/shared';
 import type { BiologyContext } from './types.js';
 import {
@@ -43,6 +47,25 @@ import {
 import { maintenanceForStep } from './energy-allocation.js';
 
 const SECONDS_PER_DAY = 24 * 60 * 60;
+
+/**
+ * W68 (playtest C7): the daily-average light factor used by the sustainable-
+ * harvest ESTIMATE. Pre-fix the estimate used `lightFactor(ctx.timeOfDay)`,
+ * which swings between DAY_LIGHT_FACTOR (1.0 at noon) and
+ * NIGHT_PHOTOSYNTHESIS_FRACTION (0.25 at midnight) every day/night cycle —
+ * so the recommended leaves/day swung 3 → 14 → 4 within a single day as the
+ * clock advanced through night → day → night. Using the time-averaged light
+ * (weighted by the day/night fractions of the diurnal cycle) gives a stable
+ * per-day estimate that doesn't flicker with the current time of day.
+ *
+ * Day fraction = DAY_END - DAY_START = 0.75 - 0.25 = 0.5; night = 0.5.
+ * Average = 0.5 * DAY_LIGHT + 0.5 * NIGHT_FRACTION = 0.5 * 1.0 + 0.5 * 0.25 = 0.625.
+ */
+const DAILY_AVERAGE_LIGHT_FACTOR =
+  (PROVISIONAL_DAY_END_FRACTION - PROVISIONAL_DAY_START_FRACTION) *
+    PROVISIONAL_BIOLOGY_DAY_LIGHT_FACTOR +
+  (1 - (PROVISIONAL_DAY_END_FRACTION - PROVISIONAL_DAY_START_FRACTION)) *
+    PROVISIONAL_BIOLOGY_NIGHT_PHOTOSYNTHESIS_FRACTION;
 
 /**
  * Pure harvest function.
@@ -207,8 +230,11 @@ export function estimateSustainableHarvest(
   // climate fallback) so frost/heat-wave weather events reduce the
   // sustainable-harvest estimate — same fix as photosynthesis.ts:271.
   const temperatureC = ctx.weather?.temperature ?? ctx.environment.globalTemperature;
+  // W68 (playtest C7): use the DAILY-AVERAGE light factor (not the
+  // instantaneous `lightFactor(ctx.timeOfDay)`) so the per-day estimate is
+  // stable across the day/night cycle instead of swinging 3 → 14 → 4.
   const liebig = Math.min(
-    lightFactor(ctx.timeOfDay),
+    DAILY_AVERAGE_LIGHT_FACTOR,
     temperatureFactor(temperatureC, ctx.species.temperatureRange),
     waterFactor(tree, dailyWater),
     co2Factor(ctx.environment.atmosphere.co2Concentration),

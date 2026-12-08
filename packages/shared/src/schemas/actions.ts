@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PROVISIONAL_SPEED_MULTIPLIERS } from '../constants/provisional.js';
-import { harvestLeavesActionSchema, plantSeedActionSchema, cutDownTreeActionSchema } from './actions-biology.js';
+import { harvestLeavesActionSchema, plantSeedActionSchema, cutDownTreeActionSchema, reforestActionSchema } from './actions-biology.js';
 import { applyWaterActionSchema, applyFertilizerActionSchema } from './actions-resources.js';
 import {
   purchaseActionSchema,
@@ -29,6 +29,7 @@ import {
 } from './actions-business.js';
 import {
   unlockResearchActionSchema,
+  unlockEcoResearchActionSchema,
   activateTraitActionSchema,
   deactivateTraitActionSchema,
   prestigeResetActionSchema,
@@ -84,6 +85,7 @@ export const gameActionSchema = z.discriminatedUnion('type', [
   harvestLeavesActionSchema,
   plantSeedActionSchema,
   cutDownTreeActionSchema,
+  reforestActionSchema,
   applyWaterActionSchema,
   applyFertilizerActionSchema,
   purchaseActionSchema,
@@ -108,6 +110,7 @@ export const gameActionSchema = z.discriminatedUnion('type', [
   restructureOwnershipActionSchema,
   // P9a: progression actions (schema-only — handlers + ProgressionSystem land in P9b).
   unlockResearchActionSchema,
+  unlockEcoResearchActionSchema,
   activateTraitActionSchema,
   deactivateTraitActionSchema,
   prestigeResetActionSchema,

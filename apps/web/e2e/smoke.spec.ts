@@ -55,9 +55,16 @@ test.describe('P5d smoke — gameplay loop', () => {
     //    gameplay loop, not the tutorial. `addInitScript` runs before each
     //    navigation's scripts, so the flag is set before the page boots (and
     //    re-applied on the reload step below).
-    await page.addInitScript(() =>
-      window.localStorage.setItem('ct-welcome-dismissed', '1'),
-    );
+    await page.addInitScript(() => {
+      window.localStorage.setItem('ct-welcome-dismissed', '1');
+      // W68 (playtest M4): TutorialPointer now shows on first launch once
+      // Welcome is dismissed (pre-fix it never showed because the effect only
+      // checked localStorage on mount, when Welcome was still up). Its
+      // `fixed inset-0 z-[55]` backdrop would intercept the click on the
+      // advanced-view toggle below — dismiss it the same way a real player
+      // would (clicking "Got it" persists `ct-tutorial-seen=1`).
+      window.localStorage.setItem('ct-tutorial-seen', '1');
+    });
     await page.goto('/');
     await expect(page.getByTestId('game-screen')).toBeVisible({ timeout: 30_000 });
 
@@ -65,10 +72,11 @@ test.describe('P5d smoke — gameplay loop', () => {
     const moneyNominal = page.getByTestId('money-nominal');
     await expect(moneyNominal).toContainText(STARTING_CASH_DISPLAY);
 
-    // 2. Open the advanced view so the PurchaseControls + HarvestControls
-    //    are mounted. The toggle is in the Simulation panel.
-    await page.getByTestId('advanced-view-toggle-button').click();
-    await expect(page.getByTestId('advanced-view')).toBeVisible();
+    // 2. Switch to the Economy tab so the PurchaseControls + HarvestControls
+    //    are mounted. Post-570a194 (UI flow rework: no-scroll tabbed shell),
+    //    the advanced-view toggle was removed — the panels are now directly
+    //    on the Economy tab.
+    await page.getByTestId('tab-economy').click();
     await expect(page.getByTestId('purchase-controls')).toBeVisible();
     await expect(page.getByTestId('harvest-controls')).toBeVisible();
 

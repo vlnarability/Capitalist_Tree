@@ -21,6 +21,8 @@ export {
 export { HarvestControls, type HarvestControlsProps } from './HarvestControls';
 export { LaborControls, type LaborControlsProps } from './LaborControls';
 export { SeedControls, type SeedControlsProps } from './SeedControls';
+// W68 (playtest M1): the reforest action — plant a second tree / restore habitat.
+export { ReforestControls, type ReforestControlsProps } from './ReforestControls';
 export { PurchaseControls, type PurchaseControlsProps } from './PurchaseControls';
 export { TradePanel, type TradePanelProps } from './TradePanel';
 export {
