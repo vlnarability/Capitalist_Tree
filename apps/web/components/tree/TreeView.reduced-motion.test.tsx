@@ -35,6 +35,13 @@ vi.mock('@capitalist-tree/rendering', () => ({
     currency: opts?.currency ?? { id: 'default' },
   })),
   getDefaultCurrencyVisual: vi.fn().mockReturnValue({ id: 'default' }),
+  // TreeView imports getDefaultEnvironmentSkin for the initial skin; stub it
+  // so the mock satisfies the import.
+  getDefaultEnvironmentSkin: vi.fn().mockReturnValue({ id: 'default-skin' }),
+  // W67 added `defaultCosmeticState` to game-store's initialGameUiState; the
+  // mock must provide it or the store throws on creation. Returns an empty
+  // record — the reduced-motion test never reads cosmetic state.
+  defaultCosmeticState: vi.fn().mockReturnValue({ selected: {}, owned: [] }),
 }));
 
 import { TreeView } from './TreeView';
