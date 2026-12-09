@@ -113,8 +113,8 @@ describe('W43 biodiversity rebalance', () => {
     // Post-W43 the aggregator resolves the node's typed bonuses.
     const state = withUnlockedResearch(seedDefaultRegions(freshState(42)), 'research:biodiversity-enhancement');
     const bonuses = aggregateResearchEffects(state);
-    expect(bonuses.biodiversityRecoveryBonus).toBeCloseTo(0.1, 6);
-    expect(bonuses.ecosystemResilienceBonus).toBeCloseTo(0.1, 6);
+    expect(bonuses.biodiversityRecoveryBonus).toBeCloseTo(0.2, 6);
+    expect(bonuses.ecosystemResilienceBonus).toBeCloseTo(0.15, 6);
     expect(bonuses.soilHealthRecoveryBonus).toBe(0);
   });
 

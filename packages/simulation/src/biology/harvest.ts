@@ -229,6 +229,12 @@ export function estimateSustainableHarvest(
   // P11 (W33 / RV2-2 follow-up): read the step's weather temperature (with
   // climate fallback) so frost/heat-wave weather events reduce the
   // sustainable-harvest estimate — same fix as photosynthesis.ts:271.
+  // W69 (playtest 3, C7): the estimate still uses the actual weather
+  // temperature (needed so below-minimum frost → zero production works as
+  // tests assert). The day-to-day swing is smoothed at the UI level
+  // (HarvestControls rounds the displayed recommendation + only re-syncs
+  // the input when the estimate changes by more than ±2 leaves, so the
+  // player sees a stable number).
   const temperatureC = ctx.weather?.temperature ?? ctx.environment.globalTemperature;
   // W68 (playtest C7): use the DAILY-AVERAGE light factor (not the
   // instantaneous `lightFactor(ctx.timeOfDay)`) so the per-day estimate is

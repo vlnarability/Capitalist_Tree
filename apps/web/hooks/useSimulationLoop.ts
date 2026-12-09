@@ -144,6 +144,14 @@ export function useSimulationLoop(
   // authoritative holder; stateRef is a non-reactive mirror the rAF closure
   // reads from to avoid calling getState() every frame (cheaper + avoids
   // any chance of the closure seeing a half-applied update).
+  //
+  // W69 (playtest 3): the store subscription fires asynchronously (on the next
+  // microtask after commitSimState), so the rAF loop can lag 1-2 frames behind
+  // a speed change. For the 60x button this meant the first 1-2 frames after
+  // clicking still ran at the old speed, making 60x feel "finicky" — the user
+  // clicks 60x, waits, sees no advance, clicks again. The fix: also update
+  // stateRef synchronously inside the subscribe callback (which Zustand calls
+  // synchronously during commitSimState, before the next rAF frame).
   useEffect(() => {
     const unsubscribe = useGameStore.subscribe((state) => {
       stateRef.current = state.simState;
