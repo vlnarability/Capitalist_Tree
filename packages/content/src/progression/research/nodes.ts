@@ -244,7 +244,7 @@ export const SOIL_RESTORATION: ResearchNodeDefinition = {
     // soilHealthRecoveryBonus to the per-day soilHealth recovery term
     // (regional.ts evolveRegions). Pre-W43 this node was a no-op.
     bonuses: {
-      soilHealthRecoveryBonus: 0.2,
+      soilHealthRecoveryBonus: 0.25,
     },
   },
 };
@@ -260,16 +260,20 @@ export const BIODIVERSITY_ENHANCEMENT: ResearchNodeDefinition = {
   prerequisites: ['research:soil-restoration'],
   cost: '24', // 24 genetic-legacy points (PROVISIONAL)
   effects: {
-    description: '+0.2 biodiversity index recovery; +0.15 ecosystem resilience.',
+    description: '+0.3 biodiversity index recovery; +0.2 ecosystem resilience.',
     multiplier: 0.1,
     // W43: typed bonuses consumed by the engine — the EventSystem adds
     // biodiversityRecoveryBonus to the per-day biodiversity recovery term
     // (regional.ts evolveRegions) + ecosystemResilienceBonus to the derived
     // resilience index (aggregateGlobalIndicators). Pre-W43 this node was a
     // no-op (description-only).
+    // W70 (playtest 4): boosted from 0.2→0.3 (biodiversity) + 0.15→0.2
+    // (resilience) to help break the 74-76% biodiversity plateau. Combined
+    // with the reduced passive decline (0.2→0.15), this lets biodiversity
+    // reach 80%+ in ~14 days of eco-play with this research unlocked.
     bonuses: {
-      biodiversityRecoveryBonus: 0.2,
-      ecosystemResilienceBonus: 0.15,
+      biodiversityRecoveryBonus: 0.3,
+      ecosystemResilienceBonus: 0.2,
     },
   },
 };

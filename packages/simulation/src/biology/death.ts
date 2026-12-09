@@ -118,17 +118,24 @@ export function checkMortality(
     }
   }
 
-  // 1b. W69 (playtest 3): Sustained clear-cutting mortality path. Pre-fix the
-  //     tree could be clear-cut for 11+ days (stress ~47%, 3+ severe
-  //     defoliations) without dying because the defoliation count (4) was too
-  //     high to reach in a 90-day window of daily harvesting, and the stress
-  //     threshold (0.9) was never reached. This new path fires when the tree
-  //     has near-zero foliage (< 10% of capacity) AND moderate stress (>= 0.3,
-  //     the "Stressed" condition threshold) AND at least 2 recent
-  //     defoliations, modeling the tree starving to death from inability to
-  //     photosynthesize. The probability is lower than the defoliation path
-  //     (×0.5) so the tree lingers a few days before dying, giving the player
-  //     a chance to change course.
+  // 1b. W70 (playtest 4): Sustained clear-cutting mortality path. Pre-W70 the
+  //     threshold was foliage < 10% of capacity, but the tree regrew leaves
+  //     between harvests and never dropped below ~53% of capacity (16/30
+  //     effective leaves) even after 10 days of max harvesting. The tree
+  //     stayed "Stressed" indefinitely and never died.
+  //
+  //     W70 raises the threshold to 30% of capacity AND removes the
+  //     defoliation-count requirement (was >= 2). Now the path fires when
+  //     foliage < 30% of capacity AND stress >= 0.3 (the "Stressed"
+  //     threshold). This means a clear-cutter who keeps the tree below 30%
+  //     foliage for several days will see it die — the "you killed the tree"
+  //     moment the exploit path needs.
+  //
+  //     The probability scales with how far below 30% the foliage is, so a
+  //     tree at 5% foliage is much more likely to die than one at 25%. The
+  //     base probability (×0.5) is still lower than the defoliation path so
+  //     the tree lingers a few days before dying, giving the player a chance
+  //     to change course.
   //
   //     IMPORTANT: this path is SKIPPED when reserves are already critical
   //     (< 10% of capacity) — path 2 below handles that case, and consuming
@@ -140,18 +147,21 @@ export function checkMortality(
     : 1;
   const reservesCriticalPrecheck =
     reserveFrac < PROVISIONAL_BIOLOGY_DEATH_RESERVE_CRITICAL_FRACTION;
+  const CLEAR_CUT_FOLIAGE_THRESHOLD = 0.3;
   if (
     !reservesCriticalPrecheck &&
-    foliageFraction < 0.1 &&
-    tree.stress >= 0.3 &&
-    defoliations >= 2
+    foliageFraction < CLEAR_CUT_FOLIAGE_THRESHOLD &&
+    tree.stress >= 0.3
   ) {
-    const prob = PROVISIONAL_BIOLOGY_DEATH_DAILY_PROBABILITY * stepDays * 0.5 * frostSurvivalFactor;
+    // Scale probability by how far below the threshold the foliage is:
+    // at 30% foliage → 0× prob; at 0% foliage → 1× prob.
+    const foliageSeverity = (CLEAR_CUT_FOLIAGE_THRESHOLD - foliageFraction) / CLEAR_CUT_FOLIAGE_THRESHOLD;
+    const prob = PROVISIONAL_BIOLOGY_DEATH_DAILY_PROBABILITY * stepDays * foliageSeverity * frostSurvivalFactor;
     if (rng.next() < prob) {
       return {
         died: true,
         cause: 'defoliation',
-        detail: `Tree starved — foliage at ${(foliageFraction * 100).toFixed(1)}% of capacity with ${defoliations} recent defoliations. Sustained clear-cutting prevented photosynthesis.`,
+        detail: `Tree starved — foliage at ${(foliageFraction * 100).toFixed(1)}% of capacity with stress at ${(tree.stress * 100).toFixed(1)}%. Sustained clear-cutting prevented photosynthesis.`,
       };
     }
   }

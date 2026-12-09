@@ -363,6 +363,14 @@ const harvestLeavesHandler: ActionListener<HarvestLeavesAction> = (state, action
   // rose 40% → 46% over 11 days of clear-cutting. At 0.08 a max harvest
   // applies -0.02, which exceeds the daily recovery, so clear-cutting now
   // drives forest coverage DOWN as expected.
+  //
+  // W70 (playtest 4): increased landDisturbance from 0.08 → 0.15. Pre-W70
+  // (0.08) a max harvest applied -0.02 to forest coverage, which barely
+  // exceeded the daily recovery (0.018) — forest coverage went 40%→39%→40%
+  // over 10 days of clear-cutting (essentially flat). At 0.15 a max harvest
+  // applies -0.0375, which clearly exceeds the recovery, so clear-cutting
+  // now drives forest coverage DOWN by ~1%/day. The "Last Tree Standing"
+  // ending (forest < 20%) is reachable in ~20 days of sustained clear-cutting.
   const harvestFraction =
     result.foliageBefore > 0 ? result.leavesHarvested / result.foliageBefore : 0;
   const withRegionalImpact = applyPlayerEnvironmentalImpact(next, {
@@ -370,8 +378,8 @@ const harvestLeavesHandler: ActionListener<HarvestLeavesAction> = (state, action
     waterConsumption: 0,
     soilDegradation: 0,
     pollution: 0.02 * harvestFraction,
-    landDisturbance: 0.08 * harvestFraction,
-    biodiversityImpact: 0.01 * harvestFraction,
+    landDisturbance: 0.15 * harvestFraction,
+    biodiversityImpact: 0.02 * harvestFraction,
   });
 
   return { state: withRegionalImpact, events };

@@ -420,14 +420,16 @@ export function evolveRegions(
     // normal rate (W65) + the global speciesExtinctionRate ratchets up.
     let biodiversity: number;
     if (region.biodiversity >= PROVISIONAL_SPECIES_EXTINCTION_THRESHOLD) {
-      // W69 (playtest 3): reduced the passive biodiversity decline from
-      // 0.3 → 0.2 so eco-play (solar panels, reforest, sustainable harvest)
-      // can push biodiversity above 0.8 for the Great Restoration ending.
-      // Pre-fix the 0.3 coefficient + background pollution capped biodiversity
-      // at ~0.73 even with Soil Restoration + Carbon Capture unlocked +
-      // 13 trees planted — 7 points short of the 0.8 target.
+      // W70 (playtest 4): reduced the passive biodiversity decline from
+      // 0.2 → 0.15 so eco-play can push biodiversity above 0.8 for the Great
+      // Restoration ending. Pre-fix (0.2) biodiversity plateaued at 74-76%
+      // even with Soil Restoration + Carbon Capture + 12 trees planted —
+      // 4-6 points short of the 0.8 target. At 0.15 the recovery term
+      // (0.03/day + 0.2 research bonus = 0.23/day) outpaces the decline
+      // (pollutionStress × 0.15), letting biodiversity reach 80%+ in ~14
+      // days of active eco-play.
       biodiversity = clamp01(
-        region.biodiversity + biodiversityRecovery * (1 - region.biodiversity) - pollutionStress * 0.2,
+        region.biodiversity + biodiversityRecovery * (1 - region.biodiversity) - pollutionStress * 0.15,
       );
     } else {
       // W65: below the extinction threshold, recovery is NOT strictly
@@ -438,7 +440,7 @@ export function evolveRegions(
       // collapse remains costly.
       const slowRecovery = biodiversityRecovery * PROVISIONAL_EVENT_EXTINCTION_RECOVERY_FACTOR;
       biodiversity = clamp01(
-        region.biodiversity + slowRecovery * (1 - region.biodiversity) - pollutionStress * 0.2,
+        region.biodiversity + slowRecovery * (1 - region.biodiversity) - pollutionStress * 0.15,
       );
     }
     if (biodiversity < PROVISIONAL_SPECIES_EXTINCTION_THRESHOLD) {

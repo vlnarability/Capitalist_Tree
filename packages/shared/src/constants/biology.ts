@@ -62,7 +62,11 @@ export const PROVISIONAL_BIOLOGY_STRESS_RECOVERY_ENERGY_COST = 5.0;
 //
 // Rate at which stress naturally decays when conditions are favourable and
 // reserves are healthy, in stress points per day.
-export const PROVISIONAL_BIOLOGY_STRESS_RECOVERY_RATE = 0.1;
+// W70 (playtest 4): raised from 0.1 → 0.2. Pre-W70 the tree took 5+ sim-days
+// to recover from "Stressed" (39%) to "Healthy" (<30%) after an eco pivot,
+// which felt too slow. At 0.2/day the recovery takes ~2-3 sim-days, giving
+// the player faster feedback that their eco pivot is working.
+export const PROVISIONAL_BIOLOGY_STRESS_RECOVERY_RATE = 0.2;
 
 // PROVISIONAL (GDD §17: detailed photosynthesis and energy allocation equations)
 //
