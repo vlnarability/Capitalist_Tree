@@ -355,6 +355,14 @@ const harvestLeavesHandler: ActionListener<HarvestLeavesAction> = (state, action
   // a sustainable harvest (≤6% of foliage) has ~12× less impact than a max-
   // rate harvest (50% of foliage), making eco-play genuinely net-positive.
   // Aggressive harvesting + businesses still drive the destruction path.
+  //
+  // W69 (playtest 3): increased landDisturbance from 0.03 → 0.08 so clear-
+  // cutting (50% of foliage) actually reduces forest coverage faster than the
+  // regional recovery (0.03/day). Pre-fix a max harvest applied only -0.0075
+  // to forest coverage, which the daily recovery outpaced — so forest coverage
+  // rose 40% → 46% over 11 days of clear-cutting. At 0.08 a max harvest
+  // applies -0.02, which exceeds the daily recovery, so clear-cutting now
+  // drives forest coverage DOWN as expected.
   const harvestFraction =
     result.foliageBefore > 0 ? result.leavesHarvested / result.foliageBefore : 0;
   const withRegionalImpact = applyPlayerEnvironmentalImpact(next, {
@@ -362,7 +370,7 @@ const harvestLeavesHandler: ActionListener<HarvestLeavesAction> = (state, action
     waterConsumption: 0,
     soilDegradation: 0,
     pollution: 0.02 * harvestFraction,
-    landDisturbance: 0.03 * harvestFraction,
+    landDisturbance: 0.08 * harvestFraction,
     biodiversityImpact: 0.01 * harvestFraction,
   });
 

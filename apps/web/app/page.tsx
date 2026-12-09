@@ -198,6 +198,11 @@ export default function HomePage(): ReactElement {
   // save() promise resolves with `{ ok }` so the toast fires ONLY on success
   // (failures are already surfaced as critical notifications).
   const [saveToast, setSaveToast] = useState(false);
+  // W69 (playtest 3): transient hint shown when the player clicks a leaf on
+  // the tree canvas. Pre-fix the click was a silent no-op — the player got
+  // zero feedback that canvas-click harvesting was removed. The hint points
+  // them to the Harvest panel on the Economy tab.
+  const [harvestHint, setHarvestHint] = useState(false);
   useEffect(() => {
     rehydrateUiPrefs();
   }, []);
@@ -206,6 +211,11 @@ export default function HomePage(): ReactElement {
     const t = setTimeout(() => setSaveToast(false), 2500);
     return () => clearTimeout(t);
   }, [saveToast]);
+  useEffect(() => {
+    if (!harvestHint) return;
+    const t = setTimeout(() => setHarvestHint(false), 3000);
+    return () => clearTimeout(t);
+  }, [harvestHint]);
 
   // Build TreeRenderData + EnvironmentRenderData once per state change. W52 —
   // the canopy density is post-multiplied by `canopyDensityScale(score)` so the
@@ -249,7 +259,10 @@ export default function HomePage(): ReactElement {
       if (hit) {
         // Leaf click — no-op (see comment above). The Harvest panel is the
         // intentional harvest UI; clicking the canvas no longer silently
-        // plucks a leaf.
+        // plucks a leaf. W69 (playtest 3): fire the harvest hint toast so
+        // the player gets feedback that the click was registered + knows
+        // where to go to harvest.
+        setHarvestHint(true);
         return;
       }
       const species: TreeSpecies | undefined = findSpeciesById(tree.speciesId);
@@ -583,6 +596,20 @@ export default function HomePage(): ReactElement {
         >
           <span className="mr-2">✓</span>
           Saved
+        </div>
+      ) : null}
+      {/* W69 (playtest 3): transient hint shown when the player clicks a leaf
+          on the tree canvas. Points them to the Harvest panel on the Economy
+          tab so the click isn't a silent no-op. */}
+      {harvestHint ? (
+        <div
+          className="pointer-events-none fixed bottom-24 left-1/2 z-[60] -translate-x-1/2 rounded-md border-2 border-ink/60 bg-parchment-2 px-5 py-3 text-sm text-ink shadow-xl"
+          role="status"
+          aria-live="polite"
+          data-testid="harvest-hint"
+        >
+          <span className="mr-2">🌱</span>
+          Use the Harvest panel (Economy tab) to harvest leaves.
         </div>
       ) : null}
       {/* GAP-31 Phase 3: dev-only analytics observability panel (tree-shaken

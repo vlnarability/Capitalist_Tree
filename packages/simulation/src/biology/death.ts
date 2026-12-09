@@ -118,6 +118,44 @@ export function checkMortality(
     }
   }
 
+  // 1b. W69 (playtest 3): Sustained clear-cutting mortality path. Pre-fix the
+  //     tree could be clear-cut for 11+ days (stress ~47%, 3+ severe
+  //     defoliations) without dying because the defoliation count (4) was too
+  //     high to reach in a 90-day window of daily harvesting, and the stress
+  //     threshold (0.9) was never reached. This new path fires when the tree
+  //     has near-zero foliage (< 10% of capacity) AND moderate stress (>= 0.3,
+  //     the "Stressed" condition threshold) AND at least 2 recent
+  //     defoliations, modeling the tree starving to death from inability to
+  //     photosynthesize. The probability is lower than the defoliation path
+  //     (×0.5) so the tree lingers a few days before dying, giving the player
+  //     a chance to change course.
+  //
+  //     IMPORTANT: this path is SKIPPED when reserves are already critical
+  //     (< 10% of capacity) — path 2 below handles that case, and consuming
+  //     an RNG draw here would shift the mortality sequence for the
+  //     offline-catch-up "starved tree dies" test (which is calibrated to the
+  //     current RNG draw order).
+  const foliageFraction = tree.foliage.leafCapacity > 0
+    ? tree.foliage.currentLeaves / tree.foliage.leafCapacity
+    : 1;
+  const reservesCriticalPrecheck =
+    reserveFrac < PROVISIONAL_BIOLOGY_DEATH_RESERVE_CRITICAL_FRACTION;
+  if (
+    !reservesCriticalPrecheck &&
+    foliageFraction < 0.1 &&
+    tree.stress >= 0.3 &&
+    defoliations >= 2
+  ) {
+    const prob = PROVISIONAL_BIOLOGY_DEATH_DAILY_PROBABILITY * stepDays * 0.5 * frostSurvivalFactor;
+    if (rng.next() < prob) {
+      return {
+        died: true,
+        cause: 'defoliation',
+        detail: `Tree starved — foliage at ${(foliageFraction * 100).toFixed(1)}% of capacity with ${defoliations} recent defoliations. Sustained clear-cutting prevented photosynthesis.`,
+      };
+    }
+  }
+
   // 2. Exhausted reserves + critical stress.
   const reservesCritical = reserveFrac < PROVISIONAL_BIOLOGY_DEATH_RESERVE_CRITICAL_FRACTION;
   const stressCritical = tree.stress >= PROVISIONAL_BIOLOGY_DEATH_STRESS_CRITICAL;

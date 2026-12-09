@@ -111,9 +111,16 @@ export const PEST_OUTBREAK: EventDefinition = {
   category: 'environmental',
   severityRange: ['minor', 'severe'],
   durationRange: [20, 80],
+  // W69 (playtest 3): reduced base deltas from -0.1 to -0.05. Pre-fix a
+  // severe pest outbreak (×1.5 severity × ~1.2 degradation scaling) knocked
+  // ~19% off biodiversity in one hit, undoing 5+ days of eco-play. At -0.05
+  // the same severe event applies ~9% — still painful, but recoverable in
+  // 2-3 days of eco-play. The destruction path (Last Tree Standing) is
+  // unaffected — it's driven by sustained industrialActivity, not single
+  // events.
   effects: {
-    biodiversity: -0.1,
-    forestCoverage: -0.1,
+    biodiversity: -0.05,
+    forestCoverage: -0.05,
   },
   triggerConditions: [
     'biodiversity < 0.5',
@@ -406,9 +413,12 @@ export const DISEASE_OUTBREAK: EventDefinition = {
   category: 'biological',
   severityRange: ['minor', 'severe'],
   durationRange: [30, 90],
+  // W69 (playtest 3): reduced base deltas from -0.1/-0.05 to -0.05/-0.03.
+  // Same rationale as PEST_OUTBREAK above — pre-fix a severe disease
+  // outbreak knocked ~18% off biodiversity in one hit.
   effects: {
-    biodiversity: -0.1,
-    forestCoverage: -0.05,
+    biodiversity: -0.05,
+    forestCoverage: -0.03,
   },
   triggerConditions: [
     'biodiversity < 0.5',
@@ -434,8 +444,8 @@ export const INVASIVE_SPECIES: EventDefinition = {
   severityRange: ['minor', 'severe'],
   durationRange: [60, 200],
   effects: {
-    biodiversity: -0.15,
-    ecosystemResilience: -0.1,
+    biodiversity: -0.08,
+    ecosystemResilience: -0.05,
   },
   triggerConditions: [
     'industrialActivity > 0.5',
@@ -460,8 +470,8 @@ export const BLIGHT: EventDefinition = {
   severityRange: ['minor', 'moderate'],
   durationRange: [20, 70],
   effects: {
-    forestCoverage: -0.1,
-    biodiversity: -0.05,
+    forestCoverage: -0.05,
+    biodiversity: -0.03,
   },
   triggerConditions: [
     'humidityBaseline > 0.7',

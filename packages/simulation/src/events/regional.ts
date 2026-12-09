@@ -420,13 +420,14 @@ export function evolveRegions(
     // normal rate (W65) + the global speciesExtinctionRate ratchets up.
     let biodiversity: number;
     if (region.biodiversity >= PROVISIONAL_SPECIES_EXTINCTION_THRESHOLD) {
-      // W68 (playtest C1): reduced the passive biodiversity decline from
-      // 0.4 → 0.3 so eco-play can sustain biodiversity above 0.5. Pre-fix the
-      // 0.4 coefficient + background pollution crashed biodiversity 0.68→0.39
-      // in 12 days of sustainable play, making the Great Restoration ending
-      // unreachable from a sapling start.
+      // W69 (playtest 3): reduced the passive biodiversity decline from
+      // 0.3 → 0.2 so eco-play (solar panels, reforest, sustainable harvest)
+      // can push biodiversity above 0.8 for the Great Restoration ending.
+      // Pre-fix the 0.3 coefficient + background pollution capped biodiversity
+      // at ~0.73 even with Soil Restoration + Carbon Capture unlocked +
+      // 13 trees planted — 7 points short of the 0.8 target.
       biodiversity = clamp01(
-        region.biodiversity + biodiversityRecovery * (1 - region.biodiversity) - pollutionStress * 0.3,
+        region.biodiversity + biodiversityRecovery * (1 - region.biodiversity) - pollutionStress * 0.2,
       );
     } else {
       // W65: below the extinction threshold, recovery is NOT strictly
@@ -437,7 +438,7 @@ export function evolveRegions(
       // collapse remains costly.
       const slowRecovery = biodiversityRecovery * PROVISIONAL_EVENT_EXTINCTION_RECOVERY_FACTOR;
       biodiversity = clamp01(
-        region.biodiversity + slowRecovery * (1 - region.biodiversity) - pollutionStress * 0.3,
+        region.biodiversity + slowRecovery * (1 - region.biodiversity) - pollutionStress * 0.2,
       );
     }
     if (biodiversity < PROVISIONAL_SPECIES_EXTINCTION_THRESHOLD) {
