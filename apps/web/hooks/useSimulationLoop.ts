@@ -304,7 +304,14 @@ export function useSimulationLoop(
     // ticks) so perf recording doesn't drown the signal or grow storage.
     const perfSampler = new PerfSampler();
     const loop = (now: number): void => {
-      const current = stateRef.current;
+      // W70 (playtest 4): read the latest state from BOTH stateRef AND the
+      // store. stateRef is updated synchronously by the store subscribe
+      // callback, but in rare race conditions (e.g. a speed change dispatched
+      // between the last rAF frame and this one) stateRef may be stale by one
+      // frame. Reading the store directly here ensures we always have the
+      // latest speedMultiplier, which fixes the "finicky 60x" issue where
+      // clicking 60x didn't immediately accelerate the sim.
+      const current = stateRef.current ?? useGameStore.getState().simState;
       if (!current) {
         // Boot hasn't completed yet — keep ticking so we pick up the first
         // commit. The rAF is cheap when there's no advance to run.
