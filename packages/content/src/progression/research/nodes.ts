@@ -347,6 +347,48 @@ export const ENERGY_RESEARCH: readonly ResearchNodeDefinition[] = [
   BATTERY_TECHNOLOGY,
 ];
 
+// ---------------------------------------------------------------------------
+// W71 (playtest 5): Forestry research — exploit-path logging upgrades +
+// eco-path sustainable forestry.
+// ---------------------------------------------------------------------------
+
+export const INDUSTRIAL_LOGGING: ResearchNodeDefinition = {
+  id: 'research:industrial-logging',
+  name: 'Industrial Logging',
+  description:
+    'Heavy-equipment research that unlocks the Mechanical Harvester (Tier 2) ' +
+    'and Industrial Forwarder (Tier 3) forestry equipment. Pre-research the ' +
+    'player is limited to the manual Chainsaw (Tier 1).',
+  category: 'automation',
+  prerequisites: ['research:autonomous-harvesting'],
+  cost: '18',
+  effects: {
+    description: 'Unlocks Tier 2+3 forestry equipment.',
+    multiplier: 0.1,
+  },
+};
+
+export const SUSTAINABLE_FORESTRY: ResearchNodeDefinition = {
+  id: 'research:sustainable-forestry',
+  name: 'Sustainable Forestry',
+  description:
+    'Selective-logging research that reduces the biodiversity impact of ' +
+    'clear-cutting by 50%. The player can still clear-cut, but the habitat ' +
+    'damage is mitigated — a bridge between the exploit and eco paths.',
+  category: 'environment',
+  prerequisites: ['research:soil-restoration'],
+  cost: '20',
+  effects: {
+    description: '-50% biodiversity impact from clear-cutting.',
+    multiplier: 0.1,
+  },
+};
+
+export const FORESTRY_RESEARCH: readonly ResearchNodeDefinition[] = [
+  INDUSTRIAL_LOGGING,
+  SUSTAINABLE_FORESTRY,
+];
+
 /**
  * All known research nodes, flat across categories. Add new nodes to their
  * category array and the corresponding per-category list — this union stays in
@@ -358,4 +400,5 @@ export const RESEARCH_NODES: readonly ResearchNodeDefinition[] = [
   ...BUSINESS_RESEARCH,
   ...ENVIRONMENT_RESEARCH,
   ...ENERGY_RESEARCH,
+  ...FORESTRY_RESEARCH,
 ];

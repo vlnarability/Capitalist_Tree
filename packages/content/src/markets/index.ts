@@ -25,6 +25,7 @@ import { ENERGY_MARKET } from './energy.js';
 import { EQUIPMENT_MARKET } from './equipment.js';
 import { LABOR_MARKET } from './labor.js';
 import { LAND_MARKET } from './land.js';
+import { LUMBER_MARKET } from './lumber.js';
 
 export { WATER_MARKET } from './water.js';
 export { FERTILIZER_MARKET } from './fertilizer.js';
@@ -34,6 +35,8 @@ export { ENERGY_MARKET } from './energy.js';
 export { EQUIPMENT_MARKET } from './equipment.js';
 export { LABOR_MARKET } from './labor.js';
 export { LAND_MARKET } from './land.js';
+// W71 (playtest 5): lumber market — processed timber from the sawmill.
+export { LUMBER_MARKET } from './lumber.js';
 
 /**
  * Market definition — pure data (TDD §10.6, GDD §8.5).
@@ -99,6 +102,8 @@ export const ALL_MARKETS: readonly MarketDefinition[] = [
   EQUIPMENT_MARKET,
   LABOR_MARKET,
   LAND_MARKET,
+  // W71 (playtest 5): lumber market for the exploit-path processing chain.
+  LUMBER_MARKET,
 ];
 
 /** Look up a market by id. Returns the market or `undefined` if unknown. */

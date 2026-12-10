@@ -23,18 +23,22 @@ import { FERTILIZATION_EQUIPMENT } from './fertilization.js';
 import { HARVESTING_EQUIPMENT } from './harvesting.js';
 import { MONITORING_EQUIPMENT } from './monitoring.js';
 import { ENERGY_EQUIPMENT } from './energy.js';
+import { FORESTRY_EQUIPMENT } from './forestry.js';
 
 export { SPRINKLER_T1, SPRINKLER_T2, SPRINKLER_T3 } from './irrigation.js';
 export { SPREADER_T1, SPREADER_T2, SPREADER_T3 } from './fertilization.js';
 export { HARVESTER_T1, HARVESTER_T2, HARVESTER_T3 } from './harvesting.js';
 export { SOIL_SENSOR, WEATHER_STATION } from './monitoring.js';
 export { SOLAR_PANEL, BATTERY } from './energy.js';
+// W71 (playtest 5): forestry equipment — logging automation tiers 1–3.
+export { LOGGER_T1, LOGGER_T2, LOGGER_T3 } from './forestry.js';
 
 export { IRRIGATION_EQUIPMENT } from './irrigation.js';
 export { FERTILIZATION_EQUIPMENT } from './fertilization.js';
 export { HARVESTING_EQUIPMENT } from './harvesting.js';
 export { MONITORING_EQUIPMENT } from './monitoring.js';
 export { ENERGY_EQUIPMENT } from './energy.js';
+export { FORESTRY_EQUIPMENT } from './forestry.js';
 
 /**
  * All known equipment, flat across categories. Add new equipment to its
@@ -47,6 +51,7 @@ export const EQUIPMENT: readonly EquipmentDefinition[] = [
   ...HARVESTING_EQUIPMENT,
   ...MONITORING_EQUIPMENT,
   ...ENERGY_EQUIPMENT,
+  ...FORESTRY_EQUIPMENT,
 ];
 
 /**
