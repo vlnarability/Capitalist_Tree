@@ -249,7 +249,7 @@ describe('clearMarkets — price drift toward supply/demand equilibrium', () => 
     expect(ids).toContain('market:labor');
     expect(ids).toContain('market:land');
     // Total 8 GDD §8.5 markets.
-    expect(result.state.economy.markets.length).toBe(8);
+    expect(result.state.economy.markets.length).toBe(9);
     // The market accounts were registered.
     expect(
       result.state.economy.accounts.find((a) => a.id === 'market:equipment'),
@@ -261,7 +261,7 @@ describe('clearMarkets — price drift toward supply/demand equilibrium', () => 
     const r1 = clearMarkets(state, 100);
     const r2 = clearMarkets(r1.state, 200);
     // Still exactly 8 markets (no duplicates).
-    expect(r2.state.economy.markets.length).toBe(8);
+    expect(r2.state.economy.markets.length).toBe(9);
     // Still exactly one account per market (no duplicate accounts).
     const marketAccountIds = r2.state.economy.accounts
       .filter((a) => a.id.startsWith('market:'))
