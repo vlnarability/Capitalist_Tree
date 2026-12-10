@@ -23,6 +23,8 @@ export { LaborControls, type LaborControlsProps } from './LaborControls';
 export { SeedControls, type SeedControlsProps } from './SeedControls';
 // W68 (playtest M1): the reforest action — plant a second tree / restore habitat.
 export { ReforestControls, type ReforestControlsProps } from './ReforestControls';
+// W71 (playtest 5): the clear-cut action — exploit-path timber revenue.
+export { ClearCutControls, type ClearCutControlsProps } from './ClearCutControls';
 export { PurchaseControls, type PurchaseControlsProps } from './PurchaseControls';
 export { TradePanel, type TradePanelProps } from './TradePanel';
 export {

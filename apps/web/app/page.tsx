@@ -97,6 +97,7 @@ import {
   LaborControls,
   SeedControls,
   ReforestControls,
+  ClearCutControls,
   PurchaseControls,
   TradePanel,
   CurrencyCosmeticPicker,
@@ -151,6 +152,7 @@ const SUBTABS: Record<TabId, readonly { id: string; label: string }[]> = {
     { id: 'harvest', label: 'Harvest' },
     { id: 'labor', label: 'Labor' },
     { id: 'reforest', label: 'Reforest' },
+    { id: 'clearcut', label: 'Clear-Cut' },
     { id: 'markets', label: 'Markets' },
     { id: 'trade', label: 'Trade' },
   ],
@@ -567,6 +569,9 @@ export default function HomePage(): ReactElement {
             </Panel>
             <Panel id="panel-economy-reforest" title="Reforest" tone="emerald" hint="GDD §10">
               <ReforestControls />
+            </Panel>
+            <Panel id="panel-economy-clearcut" title="Clear-Cut" tone="rose" hint="W71 exploit">
+              <ClearCutControls />
             </Panel>
             <Panel id="panel-economy-markets" title="Markets" hint="GDD §8.5">
               <PurchaseControls />

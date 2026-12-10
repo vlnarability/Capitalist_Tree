@@ -20,6 +20,8 @@ import type {
   PlantSeedAction,
   CutDownTreeAction,
   ReforestAction,
+  ClearCutAction,
+  BuyForestryLicenseAction,
   HarvestResult,
   SimulationEvent,
   SetSpeedAction,
@@ -44,6 +46,12 @@ import {
   PROVISIONAL_ECONOMY_AUTHORITY_ACCOUNT_ID,
   PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID,
   PROVISIONAL_REFOREST_COST_MINOR,
+  PROVISIONAL_CLEAR_CUT_TIMBER_VALUE_MINOR,
+  PROVISIONAL_CLEAR_CUT_FOREST_REMOVAL,
+  PROVISIONAL_CLEAR_CUT_FINE_CHANCECE,
+  PROVISIONAL_CLEAR_CUT_FINE_MULTIPLIER,
+  PROVISIONAL_FORESTRY_LICENSE_COST_MINOR,
+  PLAYER_HOME_REGION_ID,
   UnknownActionError,
 } from '@capitalist-tree/shared';
 import type { SystemResult } from '../systems/system.js';
@@ -906,6 +914,156 @@ const reforestHandler: ActionListener<ReforestAction> = (state, action) => {
   return { state: next, events };
 };
 
+/**
+ * W71 (playtest 5): `clear-cut` action handler — cut down forest for timber
+ * revenue. The exploit-path counterpart to `reforest`.
+ *
+ *   1. Computes timber value = base × forestCoverage (more forest = more timber).
+ *   2. Credits the player (authority → player:personal).
+ *   3. If no forestry license: 30% chance of a fine = 2× timber value.
+ *   4. Applies NEGATIVE environmental impacts (deforestation):
+ *      - forestCoverage -10%
+ *      - biodiversity -5% (habitat destruction)
+ *      - industrialActivity spike (logging operation)
+ *      - soil degradation (erosion from clear-cutting)
+ *   5. Emits a biology-notification with the timber revenue (and fine if caught).
+ */
+const clearCutHandler: ActionListener<ClearCutAction> = (state, action) => {
+  const timestamp = action.payload.tick;
+  const homeRegion = state.eventState.global.regions.find(
+    (r) => r.id === PLAYER_HOME_REGION_ID,
+  );
+  if (!homeRegion) {
+    return { state, events: [] };
+  }
+
+  // Timber value = base × forestCoverage. At 100% coverage → $100; at 30% → $30.
+  const forestCoverage = homeRegion.forestCoverage;
+  const timberValueMinor = BigInt(
+    Math.floor(Number(PROVISIONAL_CLEAR_CUT_TIMBER_VALUE_MINOR) * forestCoverage),
+  );
+
+  // Credit the player (authority → player). The authority "buys" the timber.
+  let next = transfer(state, {
+    sourceAccount: PROVISIONAL_ECONOMY_AUTHORITY_ACCOUNT_ID,
+    destinationAccount: PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID,
+    amount: timberValueMinor.toString(10),
+    category: 'issuance',
+    description: `Clear-cut timber sale (${(forestCoverage * 100).toFixed(0)}% coverage)`,
+    timestamp,
+    requestId: `clearcut-${state.metadata.saveId}-${timestamp}`,
+  });
+
+  // Mirror player.personalCash.
+  const newBalance = next.economy.accounts.find(
+    (a) => a.id === PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID,
+  )?.balance;
+  if (newBalance !== undefined && newBalance !== next.player.personalCash) {
+    next = { ...next, player: { ...next.player, personalCash: newBalance } };
+  }
+
+  // Check for fine (no forestry license).
+  const hasLicense = (state as GameState & { forestryLicense?: boolean }).forestryLicense ?? false;
+  let fineAmount = 0n;
+  let caught = false;
+  if (!hasLicense) {
+    // Deterministic pseudo-random from the timestamp (no RNG fork needed).
+    const roll = (timestamp * 9301 + 49297) % 233280 / 233280;
+    if (roll < PROVISIONAL_CLEAR_CUT_FINE_CHANCECE) {
+      caught = true;
+      fineAmount = timberValueMinor * BigInt(Math.floor(PROVISIONAL_CLEAR_CUT_FINE_MULTIPLIER));
+      next = transfer(next, {
+        sourceAccount: PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID,
+        destinationAccount: PROVISIONAL_ECONOMY_AUTHORITY_ACCOUNT_ID,
+        amount: fineAmount.toString(10),
+        category: 'sink',
+        description: `Clear-cut fine (no forestry license)`,
+        timestamp,
+        requestId: `clearcut-fine-${state.metadata.saveId}-${timestamp}`,
+      });
+      const balanceAfterFine = next.economy.accounts.find(
+        (a) => a.id === PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID,
+      )?.balance;
+      if (balanceAfterFine !== undefined && balanceAfterFine !== next.player.personalCash) {
+        next = { ...next, player: { ...next.player, personalCash: balanceAfterFine } };
+      }
+    }
+  }
+
+  // Apply environmental impacts (deforestation).
+  next = applyPlayerEnvironmentalImpact(next, {
+    carbonEmissions: 0.5, // released CO₂ from cut trees
+    waterConsumption: 0,
+    soilDegradation: 0.05, // erosion
+    pollution: 0.1, // logging pollution
+    landDisturbance: PROVISIONAL_CLEAR_CUT_FOREST_REMOVAL, // -10% forest
+    biodiversityImpact: 0.05, // habitat destruction
+  });
+
+  const events: SimulationEvent[] = [
+    {
+      type: 'biology-notification',
+      at: timestamp,
+      payload: {
+        treeId: state.originalTree.id,
+        severity: caught ? 'warning' : 'info',
+        code: 'clear-cut',
+        message: caught
+          ? `Clear-cut timber sale: +$${Number(timberValueMinor) / 100}. CAUGHT without a license — fined $${Number(fineAmount) / 100}.`
+          : `Clear-cut timber sale: +$${Number(timberValueMinor) / 100}. Forest coverage dropped by ${(PROVISIONAL_CLEAR_CUT_FOREST_REMOVAL * 100).toFixed(0)}%.`,
+      },
+    },
+  ];
+
+  return { state: next, events };
+};
+
+/**
+ * W71: `buy-forestry-license` action handler — purchase a forestry license
+ * that eliminates the fine risk for clear-cutting. One-time cost of $500.
+ */
+const buyForestryLicenseHandler: ActionListener<BuyForestryLicenseAction> = (state, action) => {
+  const timestamp = action.payload.tick;
+  const cost = PROVISIONAL_FORESTRY_LICENSE_COST_MINOR;
+
+  // Debit the player → authority (sunk as a license fee).
+  const afterPay = transfer(state, {
+    sourceAccount: PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID,
+    destinationAccount: PROVISIONAL_ECONOMY_AUTHORITY_ACCOUNT_ID,
+    amount: cost.toString(10),
+    category: 'sink',
+    description: `Forestry license purchase ($${Number(cost) / 100})`,
+    timestamp,
+    requestId: `forestry-license-${state.metadata.saveId}-${timestamp}`,
+  });
+
+  let next: GameState = afterPay;
+  const newBalance = next.economy.accounts.find(
+    (a) => a.id === PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID,
+  )?.balance;
+  if (newBalance !== undefined && newBalance !== next.player.personalCash) {
+    next = { ...next, player: { ...next.player, personalCash: newBalance } };
+  }
+
+  // Mark the license as purchased. Store it on the eventState (persists in save).
+  (next as GameState & { forestryLicense?: boolean }).forestryLicense = true;
+
+  const events: SimulationEvent[] = [
+    {
+      type: 'biology-notification',
+      at: timestamp,
+      payload: {
+        treeId: state.originalTree.id,
+        severity: 'info',
+        code: 'forestry-license',
+        message: `Purchased a forestry license for $${Number(cost) / 100}. Clear-cutting is now legal — no fine risk.`,
+      },
+    },
+  ];
+
+  return { state: next, events };
+};
+
 export const actionHandlers: Record<string, ActionListener> = {
   'no-op': noOp,
   'set-speed': setSpeed as ActionListener,
@@ -913,6 +1071,8 @@ export const actionHandlers: Record<string, ActionListener> = {
   'plant-seed': plantSeedHandler as ActionListener,
   'cut-down-tree': cutDownTreeHandler as ActionListener,
   'reforest': reforestHandler as ActionListener,
+  'clear-cut': clearCutHandler as ActionListener,
+  'buy-forestry-license': buyForestryLicenseHandler as ActionListener,
   'apply-water': applyWaterHandler as ActionListener,
   'apply-fertilizer': applyFertilizerHandler as ActionListener,
   'purchase': purchaseHandler as ActionListener,

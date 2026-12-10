@@ -454,6 +454,26 @@ export const PROVISIONAL_TIMBER_VALUE_PER_BIOMASS_MINOR: bigint = 5000n;
 // research + expenses.
 export const PROVISIONAL_REFOREST_COST_MINOR: bigint = 3000n;
 
+// W71 (playtest 5): clear-cut timber revenue. Each clear-cut action pays the
+// player a lump sum proportional to the forest coverage removed. The base
+// payout is $100 (10000 minor) per clear-cut, scaled by the current forest
+// coverage (higher coverage = more timber to sell). At 100% coverage the
+// payout is $100; at 30% it's $30.
+export const PROVISIONAL_CLEAR_CUT_TIMBER_VALUE_MINOR: bigint = 10000n;
+
+// W71: the forest coverage reduction per clear-cut action. Each cut removes
+// 10% of the home region's forest coverage.
+export const PROVISIONAL_CLEAR_CUT_FOREST_REMOVAL: number = 0.1;
+
+// W71: the fine for clear-cutting without a forestry license. 30% chance per
+// cut, fine = 2× the timber revenue.
+export const PROVISIONAL_CLEAR_CUT_FINE_CHANCECE: number = 0.3;
+export const PROVISIONAL_CLEAR_CUT_FINE_MULTIPLIER: number = 2.0;
+
+// W71: the one-time cost of a forestry license ($500). Once purchased, the
+// license eliminates the fine risk for all future clear-cuts.
+export const PROVISIONAL_FORESTRY_LICENSE_COST_MINOR: bigint = 50000n;
+
 // PROVISIONAL (W59 / GDD §5.6 — wear recovery).
 //
 // Pre-W59, `tree.wear` was strictly monotonic — it NEVER decayed. Ambient
