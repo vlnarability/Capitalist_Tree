@@ -438,9 +438,35 @@ body {
   margin-left: auto; font-family: var(--ct-font-data); font-size: 10px;
   color: rgb(var(--ct-ink) / 0.55); text-align: right; font-variant-numeric: tabular-nums;
 }
+/* W71: Index entry wrapper — holds the tab button + its expandable subindices. */
+.ct-index-entry { display: flex; flex-direction: column; }
+/* W71: Chevron toggle for expanding/collapsing subindices. */
+.ct-index-chevron {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; margin-left: 4px; flex: 0 0 auto;
+  font-size: 11px; color: rgb(var(--ct-ink) / 0.4); cursor: pointer;
+  user-select: none; transition: color 140ms ease;
+}
+.ct-index-chevron:hover { color: rgb(var(--ct-ink)); }
+.ct-chevron-open { color: rgb(var(--ct-ink) / 0.6); }
+/* W71: Subindex — the expandable list of panels within a system. */
+.ct-subindex {
+  list-style: none; margin: 0; padding: 0 0 4px 28px;
+  display: flex; flex-direction: column; gap: 0;
+  border-bottom: 1px solid rgb(var(--ct-ink) / 0.1);
+}
+.ct-subindex-item {
+  padding: 3px 8px; font-family: var(--ct-font-head); font-size: 12px;
+  color: rgb(var(--ct-ink) / 0.5); cursor: pointer;
+  transition: color 140ms ease, background 140ms ease;
+  border-radius: 3px;
+}
+.ct-subindex-item:hover { color: rgb(var(--ct-ink)); background: rgb(var(--ct-parchment-3) / 0.4); }
 /* Right leaf — the active system's panels. Body scrolls internally only. */
 .ct-page-right { flex: 1 1 0; min-height: 0; position: relative; background: rgb(var(--ct-parchment) / 0.4); overflow: hidden; }
 .ct-page-body { position: absolute; inset: 0; overflow-y: auto; padding: 12px 14px; }
+/* W71: Divider tabs REMOVED — the index is now the sole navigation. The old
+ * ct-divtabs CSS is kept for reference but the elements are no longer rendered. */
 /* Divider tabs — the fore-edge. Vertical strips, one per system; a parallel
  * quick-switch to the index (both stay in sync via the same activeTab). */
 .ct-divtabs {

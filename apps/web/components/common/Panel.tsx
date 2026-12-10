@@ -23,6 +23,9 @@ export interface PanelProps {
   readonly hint?: string;
   /** Optional icon (emoji or short glyph) shown before the title. */
   readonly icon?: string;
+  /** Optional id for the panel's section element (W71: used by the subindex
+   *  to scroll a panel into view when its subtab is clicked). */
+  readonly id?: string;
   /** Children rendered inside the panel's padded body. */
   readonly children: ReactNode;
   /** Extra Tailwind classes for the outer wrapper (e.g. layout overrides). */
@@ -67,6 +70,7 @@ export function Panel({
   title,
   hint,
   icon,
+  id,
   children,
   className,
   tone = 'slate',
@@ -75,6 +79,7 @@ export function Panel({
   const text = TEXT_TONE[tone];
   return (
     <section
+      id={id}
       className={[
         // Parchment card: cream fill, hairline ink border, a faint bottom
         // shadow so it sits on the paper. `rounded-sm` keeps corners tight

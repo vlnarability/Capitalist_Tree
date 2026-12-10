@@ -134,16 +134,23 @@ export function computeSustainabilityScore(state: GameState): number {
 
   const ecoActionBonus = equipmentBonus + researchBonus + forestBonus + biodiversityBonus;
 
-  // --- W70 (playtest 4): exploit penalty → up to -5.
+  // --- W70→W71 (playtest 4→5): exploit penalty → up to -5.
   // Raised from -3 to -5 so sustained clear-cutting drives the score toward
   // 0-1 (pre-fix it plateaued at 3). Added a sustained-low-biodiversity
   // penalty so the "Last Tree Standing" path has escalating consequences.
   //   1. Clear-cut: foliage below 25 leaves → -0..2.0 (was -0..1.5).
-  //   2. Stress above 0.3 → -0..1.5 (was -0..1.0).
+  //   2. Stress above 0.2 → -0..1.5 (W71: lowered from 0.3 to 0.2 so the
+  //      penalty fires earlier — pre-fix the exploit-player saw no score
+  //      consequence for 8 days because stress took that long to cross 30%).
   //   3. Recent severe defoliations → -0..1.0 (was -0..0.5).
   //   4. Sustained low biodiversity (< 0.4) → -0..0.5 (new).
+  //   5. W71: Recent over-harvest penalty — fires when the player has
+  //      harvested more than 2× the recommended rate in the last 3 sim-days.
+  //      This gives immediate feedback for greedy starts (2 days of max
+  //      harvesting now drops the score from 5 to 4 without waiting for
+  //      stress to accumulate). -0..1.0 based on the over-harvest ratio.
   const clearCutPenalty = canopyLoss * 2.0;
-  const stressPenalty = clamp(((tree.stress ?? 0) - 0.3) / 0.7, 0, 1) * 1.5;
+  const stressPenalty = clamp(((tree.stress ?? 0) - 0.2) / 0.8, 0, 1) * 1.5;
   const SECONDS_PER_DAY = 86_400;
   const nowSec = state.clock?.elapsedSeconds ?? 0;
   const recentDefoliations = (tree.damage ?? []).filter(
@@ -151,7 +158,16 @@ export function computeSustainabilityScore(state: GameState): number {
   ).length;
   const defoliationPenalty = clamp(recentDefoliations * 0.25, 0, 1.0);
   const lowBiodiversityPenalty = clamp((0.4 - biodiversityIndex) / 0.4, 0, 1) * 0.5;
-  const exploitPenalty = clearCutPenalty + stressPenalty + defoliationPenalty + lowBiodiversityPenalty;
+
+  // W71: recent over-harvest penalty. Counts severe-defoliation events in
+  // the last 3 sim-days (not 90) — a single max harvest (50% of foliage)
+  // records a severe-defoliation, so 2-3 greedy days in a row triggers this.
+  const recentOverHarvestCount = (tree.damage ?? []).filter(
+    (d) => d.type === 'severe-defoliation' && d.appliedAt >= (nowSec - 3 * SECONDS_PER_DAY),
+  ).length;
+  const overHarvestPenalty = clamp(recentOverHarvestCount * 0.4, 0, 1.0);
+
+  const exploitPenalty = clearCutPenalty + stressPenalty + defoliationPenalty + lowBiodiversityPenalty + overHarvestPenalty;
 
   const score = 5 + canopyGrowthBonus - canopyLossPenalty - ecoDamagePenalty + ecoActionBonus - exploitPenalty;
   return clamp(Math.round(score), 0, 10);

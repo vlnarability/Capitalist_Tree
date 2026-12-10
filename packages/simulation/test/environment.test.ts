@@ -865,11 +865,12 @@ describe('EnvironmentSystem integration (engine.advance, slot #10)', () => {
     const initial = engine.initialize(cfg(42));
     const result = engine.advance(initial, STEP);
     const env = result.state.world.environment;
-    // resilience = 0.4*index + 0.3*forestCoverage + 0.3*soil.health (clamped).
+    // resilience = 0.45*index + 0.35*forestCoverage + 0.20*soil.health (clamped).
+    // W71: weights updated from 0.4/0.3/0.3 to 0.45/0.35/0.20.
     const expected =
-      0.4 * env.biodiversity.index +
-      0.3 * env.forestCoverage +
-      0.3 * env.soil.health;
+      0.45 * env.biodiversity.index +
+      0.35 * env.forestCoverage +
+      0.20 * env.soil.health;
     expect(env.ecosystemResilience).toBeCloseTo(
       Math.max(0, Math.min(1, expected)),
       6,

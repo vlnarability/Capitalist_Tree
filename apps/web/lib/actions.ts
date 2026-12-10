@@ -49,6 +49,8 @@ import type {
   LayOffEmployeesAction,
   PlantSeedAction,
   ReforestAction,
+  ClearCutAction,
+  BuyForestryLicenseAction,
   LivingExpenseCategory,
   OperateBusinessAction,
   PayExpenseAction,
@@ -186,6 +188,34 @@ export function reforest(tick: number): ReforestAction {
   }
   return {
     type: 'reforest',
+    payload: { tick },
+  };
+}
+
+/**
+ * W71 (playtest 5): Build a `clear-cut` action — cut down forest for timber
+ * revenue. The exploit-path counterpart to `reforest`.
+ */
+export function clearCut(tick: number): ClearCutAction {
+  if (!Number.isInteger(tick) || tick < 0) {
+    throw new Error(`clearCut: tick must be a non-negative integer (got ${tick}).`);
+  }
+  return {
+    type: 'clear-cut',
+    payload: { tick },
+  };
+}
+
+/**
+ * W71: Build a `buy-forestry-license` action — purchase a forestry license
+ * that eliminates the fine risk for clear-cutting.
+ */
+export function buyForestryLicense(tick: number): BuyForestryLicenseAction {
+  if (!Number.isInteger(tick) || tick < 0) {
+    throw new Error(`buyForestryLicense: tick must be a non-negative integer (got ${tick}).`);
+  }
+  return {
+    type: 'buy-forestry-license',
     payload: { tick },
   };
 }

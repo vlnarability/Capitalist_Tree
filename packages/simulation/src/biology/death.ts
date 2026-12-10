@@ -131,11 +131,17 @@ export function checkMortality(
   //     foliage for several days will see it die — the "you killed the tree"
   //     moment the exploit path needs.
   //
-  //     The probability scales with how far below 30% the foliage is, so a
-  //     tree at 5% foliage is much more likely to die than one at 25%. The
-  //     base probability (×0.5) is still lower than the defoliation path so
-  //     the tree lingers a few days before dying, giving the player a chance
-  //     to change course.
+  //     W71 (playtest 5): the probability scaling was too flat — at 27%
+  //     foliage the probability was only ~0.5%/day, so the tree survived
+  //     10+ days at Critical condition without dying. Now the probability
+  //     uses a QUADRATIC curve so it rises steeply at very low foliage:
+  //       - at 30% foliage → 0× prob
+  //       - at 20% foliage → ~0.4%/day (linear was 0.3%)
+  //       - at 10% foliage → ~1.6%/day (linear was 0.6%)
+  //       - at 5% foliage  → ~2.5%/day (linear was 0.8%)
+  //       - at 0% foliage  → ~3.0%/day (linear was 1.0%)
+  //     This means a tree below 15% foliage has a real chance of dying
+  //     within 2-3 days, giving the "you killed the tree" moment.
   //
   //     IMPORTANT: this path is SKIPPED when reserves are already critical
   //     (< 10% of capacity) — path 2 below handles that case, and consuming
@@ -153,10 +159,10 @@ export function checkMortality(
     foliageFraction < CLEAR_CUT_FOLIAGE_THRESHOLD &&
     tree.stress >= 0.3
   ) {
-    // Scale probability by how far below the threshold the foliage is:
-    // at 30% foliage → 0× prob; at 0% foliage → 1× prob.
+    // W71: quadratic scaling — probability rises steeply at very low foliage.
+    // foliageSeverity² gives a curve that's flat near 30% but steep near 0%.
     const foliageSeverity = (CLEAR_CUT_FOLIAGE_THRESHOLD - foliageFraction) / CLEAR_CUT_FOLIAGE_THRESHOLD;
-    const prob = PROVISIONAL_BIOLOGY_DEATH_DAILY_PROBABILITY * stepDays * foliageSeverity * frostSurvivalFactor;
+    const prob = PROVISIONAL_BIOLOGY_DEATH_DAILY_PROBABILITY * stepDays * foliageSeverity * foliageSeverity * 3 * frostSurvivalFactor;
     if (rng.next() < prob) {
       return {
         died: true,

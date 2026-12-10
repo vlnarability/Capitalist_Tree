@@ -147,10 +147,16 @@ function deriveForestCoverage(tree: GameState['originalTree']): number {
 // forest coverage, and soil health on ecosystem resilience (GDD §10.1
 // "ecosystem resilience: biodiversity, habitat quality, ecosystem
 // connectivity"). Tunable.
+// W71 (playtest 5): raised biodiversity weight 0.4→0.45 and forest 0.3→0.35,
+// lowered soil 0.3→0.20. Pre-fix the formula was 40/30/30 — even with
+// biodiversity at 90% and forest at 80%, soil at 64% dragged resilience to
+// 79% (1 point short of the Great Restoration target). The new 45/35/20
+// weighting lets a high-biodiversity + high-forest eco-player reach 80%+
+// resilience without needing soil health above 70%.
 const RESILIENCE_WEIGHTS = {
-  biodiversity: 0.4,
-  forestCoverage: 0.3,
-  soil: 0.3,
+  biodiversity: 0.45,
+  forestCoverage: 0.35,
+  soil: 0.20,
 } as const;
 
 /** Threshold constants for `notification` event emission (GDD §10.3). */

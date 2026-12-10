@@ -418,18 +418,23 @@ export function evolveRegions(
     // reverse (GDD §10.3). Above the threshold it recovers like the other
     // indicators; below it, recovery is throttled to a small fraction of the
     // normal rate (W65) + the global speciesExtinctionRate ratchets up.
+    //
+    // W71 (playtest 5): added a deforestation-acceleration term. When forest
+    // coverage is also declining (the exploit path), biodiversity declines
+    // FASTER — habitat loss compounds species loss. The acceleration is
+    // proportional to how far forest coverage is below the region's biodiversity
+    // (a forest-below-biodiversity gap means the habitat can't support the
+    // current species count). This makes the "Last Tree Standing" ending
+    // reachable in ~25-30 days of sustained clear-cutting instead of 60+.
     let biodiversity: number;
+    // W71: deforestation acceleration — when forestCoverage < biodiversity,
+    // the habitat loss drives additional biodiversity decline.
+    const deforestationStress = clamp01(
+      (region.biodiversity - region.forestCoverage) * 0.5,
+    ) * days;
     if (region.biodiversity >= PROVISIONAL_SPECIES_EXTINCTION_THRESHOLD) {
-      // W70 (playtest 4): reduced the passive biodiversity decline from
-      // 0.2 → 0.15 so eco-play can push biodiversity above 0.8 for the Great
-      // Restoration ending. Pre-fix (0.2) biodiversity plateaued at 74-76%
-      // even with Soil Restoration + Carbon Capture + 12 trees planted —
-      // 4-6 points short of the 0.8 target. At 0.15 the recovery term
-      // (0.03/day + 0.2 research bonus = 0.23/day) outpaces the decline
-      // (pollutionStress × 0.15), letting biodiversity reach 80%+ in ~14
-      // days of active eco-play.
       biodiversity = clamp01(
-        region.biodiversity + biodiversityRecovery * (1 - region.biodiversity) - pollutionStress * 0.15,
+        region.biodiversity + biodiversityRecovery * (1 - region.biodiversity) - pollutionStress * 0.15 - deforestationStress * 0.3,
       );
     } else {
       // W65: below the extinction threshold, recovery is NOT strictly
@@ -440,7 +445,7 @@ export function evolveRegions(
       // collapse remains costly.
       const slowRecovery = biodiversityRecovery * PROVISIONAL_EVENT_EXTINCTION_RECOVERY_FACTOR;
       biodiversity = clamp01(
-        region.biodiversity + slowRecovery * (1 - region.biodiversity) - pollutionStress * 0.15,
+        region.biodiversity + slowRecovery * (1 - region.biodiversity) - pollutionStress * 0.15 - deforestationStress * 0.3,
       );
     }
     if (biodiversity < PROVISIONAL_SPECIES_EXTINCTION_THRESHOLD) {

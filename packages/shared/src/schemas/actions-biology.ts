@@ -131,3 +131,46 @@ export const reforestActionSchema = z.object({
   }),
 });
 export type ReforestAction = z.infer<typeof reforestActionSchema>;
+
+/**
+ * W71 (playtest 5): `clear-cut` action — cut down forest for timber revenue.
+ *
+ * The exploit-path counterpart to `reforest`. Instead of planting trees, the
+ * player cuts down the surrounding forest for a lump-sum timber payout. Each
+ * clear-cut:
+ *   - Pays the player a timber value proportional to the forest coverage removed.
+ *   - Drastically reduces forest coverage (-10% per cut).
+ *   - Reduces biodiversity (habitat destruction).
+ *   - Raises industrialActivity (logging operation).
+ *   - Risk: if the player doesn't have a forestry license, there's a chance of
+ *     getting caught and paying a fine.
+ *
+ * The player can buy a forestry license (see `buy-forestry-license` action)
+ * to eliminate the fine risk. Without a license, each clear-cut has a 30%
+ * chance of a fine that costs more than the timber revenue.
+ */
+export const clearCutActionSchema = z.object({
+  type: z.literal('clear-cut'),
+  payload: z.object({
+    /** Simulation second at which the clear-cutting runs. */
+    tick: z.number().int().nonnegative(),
+  }),
+});
+export type ClearCutAction = z.infer<typeof clearCutActionSchema>;
+
+/**
+ * W71: `buy-forestry-license` action — purchase a forestry license that
+ * eliminates the fine risk for clear-cutting.
+ *
+ * Costs a one-time fee ($500). Once purchased, the license persists for the
+ * rest of the save (no recurring cost). Without a license, each clear-cut has
+ * a 30% chance of a fine equal to 2× the timber revenue.
+ */
+export const buyForestryLicenseActionSchema = z.object({
+  type: z.literal('buy-forestry-license'),
+  payload: z.object({
+    /** Simulation second at which the purchase runs. */
+    tick: z.number().int().nonnegative(),
+  }),
+});
+export type BuyForestryLicenseAction = z.infer<typeof buyForestryLicenseActionSchema>;

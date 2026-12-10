@@ -640,7 +640,8 @@ describe('regional — aggregateGlobalIndicators', () => {
     // The resilience must match the formula evaluated against the NEW index
     // (the EnvironmentSystem step #10 derivation ran BEFORE the rollup + would
     // otherwise be one-tick stale).
-    const RESILIENCE_WEIGHTS = { biodiversity: 0.4, forestCoverage: 0.3, soil: 0.3 };
+    // W71: resilience weights updated from 0.4/0.3/0.3 to 0.45/0.35/0.20.
+    const RESILIENCE_WEIGHTS = { biodiversity: 0.45, forestCoverage: 0.35, soil: 0.20 };
     const expected = Math.max(
       0,
       Math.min(

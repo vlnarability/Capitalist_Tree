@@ -430,9 +430,9 @@ describe('conservation invariant (TDD §10.4 — money never silently created or
     expect(conservationDiscrepancy(s6, INITIAL_SUPPLY)).toBe(0n);
     // Sanity: cumulative totals match what we issued and sunk.
     // totalIssued: 10000 + 777 = 10777
-    // totalSinks:  1500 + housing (12000) = 13500
+    // totalSinks:  1500 + housing (9000) = 10500 (W71: housing reduced 12000→9000)
     expect(s6.economy.totalIssued).toBe('10777');
-    expect(s6.economy.totalSinks).toBe('13500');
+    expect(s6.economy.totalSinks).toBe('10500');
   });
 
   it('holds across a long engine.advance run with bills + market updates', () => {

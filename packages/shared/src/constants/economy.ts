@@ -339,11 +339,15 @@ export const PROVISIONAL_PERSONAL_FIRST_BILL_DELAY_SECONDS = 24 * 60 * 60;
 // budget proportions. P5+ tuning will calibrate from playtest data; the
 // relative weights matter more than the absolute magnitudes for the
 // well-being derivation (financial-security is normalized by the total).
-export const PROVISIONAL_PERSONAL_EXPENSE_FOOD_MINOR = '3000';
-export const PROVISIONAL_PERSONAL_EXPENSE_HOUSING_MINOR = '12000';
-export const PROVISIONAL_PERSONAL_EXPENSE_UTILITIES_MINOR = '4000';
-export const PROVISIONAL_PERSONAL_EXPENSE_HEALTHCARE_MINOR = '2000';
-export const PROVISIONAL_PERSONAL_EXPENSE_TRANSPORTATION_MINOR = '3000';
+// W71 (playtest 5): reduced living expenses from $240 → $180/month total.
+// Pre-fix the eco-player was cash-starved by Day 6 ($320 left, $240 bill
+// coming). The $60/month reduction gives the eco-player enough breathing
+// room to afford research + reforest without going broke.
+export const PROVISIONAL_PERSONAL_EXPENSE_FOOD_MINOR = '2000';
+export const PROVISIONAL_PERSONAL_EXPENSE_HOUSING_MINOR = '9000';
+export const PROVISIONAL_PERSONAL_EXPENSE_UTILITIES_MINOR = '3000';
+export const PROVISIONAL_PERSONAL_EXPENSE_HEALTHCARE_MINOR = '1500';
+export const PROVISIONAL_PERSONAL_EXPENSE_TRANSPORTATION_MINOR = '2500';
 
 // PROVISIONAL (GDD §17: starting currency and initial living expenses)
 //
