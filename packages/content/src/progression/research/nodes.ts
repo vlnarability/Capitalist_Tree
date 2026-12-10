@@ -244,7 +244,7 @@ export const SOIL_RESTORATION: ResearchNodeDefinition = {
     // soilHealthRecoveryBonus to the per-day soilHealth recovery term
     // (regional.ts evolveRegions). Pre-W43 this node was a no-op.
     bonuses: {
-      soilHealthRecoveryBonus: 0.25,
+      soilHealthRecoveryBonus: 0.35,
     },
   },
 };

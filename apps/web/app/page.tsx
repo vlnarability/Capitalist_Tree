@@ -123,6 +123,10 @@ import { TutorialPointer } from '../components/common/TutorialPointer';
 // Tab system — one tab per "important system" (groups the 15 advanced panels).
 // The tree is NOT a tab target — it is pinned as the always-visible banner; the
 // Tree tab holds the tree's details + health (condition / biology / environment).
+//
+// W71 (playtest 5): each tab now has SUBTABS — expandable subindices that show
+// the panels within that system. The Index on the left is the only navigation;
+// the right-side divider tabs have been removed (they were a duplicate).
 // ----------------------------------------------------------------------------
 const TABS = [
   { id: 'tree', n: '01', label: 'Tree' },
@@ -132,6 +136,45 @@ const TABS = [
   { id: 'world', n: '05', label: 'World' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
+
+// W71: subtabs for each system — the panels within each tab. Clicking a subtab
+// scrolls the panel into view (the panel grid is the only scroll region).
+const SUBTABS: Record<TabId, readonly { id: string; label: string }[]> = {
+  tree: [
+    { id: 'condition', label: 'Condition' },
+    { id: 'biology', label: 'Biology' },
+    { id: 'environment', label: 'Environment' },
+  ],
+  economy: [
+    { id: 'money', label: 'Money' },
+    { id: 'expenses', label: 'Expenses' },
+    { id: 'harvest', label: 'Harvest' },
+    { id: 'labor', label: 'Labor' },
+    { id: 'reforest', label: 'Reforest' },
+    { id: 'markets', label: 'Markets' },
+    { id: 'trade', label: 'Trade' },
+  ],
+  automation: [
+    { id: 'irrigation', label: 'Irrigation' },
+    { id: 'fertilization', label: 'Fertilization' },
+    { id: 'harvesting', label: 'Harvesting' },
+    { id: 'monitoring', label: 'Monitoring' },
+    { id: 'energy', label: 'Energy' },
+    { id: 'businesses', label: 'Businesses' },
+  ],
+  progression: [
+    { id: 'objectives', label: 'Objectives' },
+    { id: 'research', label: 'Research' },
+    { id: 'traits', label: 'Traits' },
+    { id: 'prestige', label: 'Prestige' },
+  ],
+  world: [
+    { id: 'weather', label: 'Weather' },
+    { id: 'resources', label: 'Resources' },
+    { id: 'events', label: 'Events' },
+    { id: 'policy', label: 'Policy' },
+  ],
+};
 
 export default function HomePage(): ReactElement {
   // Stable-on-mount config + storage (the boot effect runs once).
@@ -190,6 +233,9 @@ export default function HomePage(): ReactElement {
 
   // Active tab — local UI state (rule 6: UI-only, simState untouched).
   const [activeTab, setActiveTab] = useState<TabId>('economy');
+  // W71: which tabs have their subindices expanded in the Index. The active
+  // tab is always expanded; inactive tabs can be expanded by clicking.
+  const [expandedTabs, setExpandedTabs] = useState<Set<TabId>>(new Set(['economy']));
   // Climate/species picker (New Game), dev analytics, settings.
   const [pickerOpen, setPickerOpen] = useState(false);
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
@@ -395,32 +441,84 @@ export default function HomePage(): ReactElement {
       </div>
 
       {/* SPREAD — two-page layout. Left leaf: a numbered INDEX of the five
-          systems with a one-line status each (the primary tablist). Right leaf:
-          the active system's panels — the only region that scrolls (internally).
-          Fore-edge: divider tabs, a parallel quick-switch that stays in sync
-          with the index. On narrow screens the spread collapses: the index
-          becomes a horizontal strip and the divider tabs hide (see globals.css). */}
+          systems with expandable SUBINDICES showing the panels within each
+          system. Right leaf: the active system's panels — the only region that
+          scrolls (internally). W71: the right-side divider tabs have been
+          removed (they were a duplicate of the index); the index is now the
+          sole navigation. On narrow screens the spread collapses: the index
+          becomes a horizontal strip (see globals.css). */}
       <div className="ct-spread">
         <nav className="ct-page-left" role="tablist" aria-label="Game systems">
           <div className="ct-index-head">Index</div>
           <div className="ct-index">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                id={`ct-tab-${t.id}`}
-                aria-selected={activeTab === t.id}
-                aria-controls="ct-page-body"
-                data-testid={`tab-${t.id}`}
-                className="ct-index-item"
-                onClick={() => setActiveTab(t.id)}
-              >
-                <span className="n">{t.n}</span>
-                <span className="t">{t.label}</span>
-                <span className="s">{indexSummary[t.id]}</span>
-              </button>
-            ))}
+            {TABS.map((t) => {
+              const isActive = activeTab === t.id;
+              const isExpanded = isActive || expandedTabs.has(t.id);
+              const subtabs = SUBTABS[t.id];
+              return (
+                <div key={t.id} className="ct-index-entry">
+                  <button
+                    type="button"
+                    role="tab"
+                    id={`ct-tab-${t.id}`}
+                    aria-selected={isActive}
+                    aria-controls="ct-page-body"
+                    data-testid={`tab-${t.id}`}
+                    className={`ct-index-item ${isActive ? 'ct-index-active' : ''}`}
+                    onClick={() => {
+                      setActiveTab(t.id);
+                      // Auto-expand the active tab's subindices.
+                      setExpandedTabs((prev) => new Set(prev).add(t.id));
+                    }}
+                  >
+                    <span className="n">{t.n}</span>
+                    <span className="t">{t.label}</span>
+                    <span className="s">{indexSummary[t.id]}</span>
+                    {subtabs.length > 0 ? (
+                      <span
+                        className={`ct-index-chevron ${isExpanded ? 'ct-chevron-open' : ''}`}
+                        role="button"
+                        tabIndex={-1}
+                        aria-label={isExpanded ? 'Collapse' : 'Expand'}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setExpandedTabs((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(t.id)) next.delete(t.id);
+                            else next.add(t.id);
+                            return next;
+                          });
+                        }}
+                      >
+                        {isExpanded ? '▾' : '▸'}
+                      </span>
+                    ) : null}
+                  </button>
+                  {isExpanded && subtabs.length > 0 ? (
+                    <ul className="ct-subindex" data-testid={`subindex-${t.id}`}>
+                      {subtabs.map((st) => (
+                        <li
+                          key={st.id}
+                          className="ct-subindex-item"
+                          data-testid={`subtab-${t.id}-${st.id}`}
+                          onClick={() => {
+                            // Switch to this tab + scroll the panel into view.
+                            setActiveTab(t.id);
+                            // Defer the scroll to after the tab switch renders.
+                            setTimeout(() => {
+                              const el = document.getElementById(`panel-${t.id}-${st.id}`);
+                              if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            }, 50);
+                          }}
+                        >
+                          {st.label}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
         </nav>
 
@@ -441,13 +539,13 @@ export default function HomePage(): ReactElement {
                 threats exist, so the Tree tab is unchanged on a healthy tree. */}
             <TreeThreatBanner />
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-              <Panel title="Condition" tone={treeTone ?? 'slate'}>
+              <Panel id="panel-tree-condition" title="Condition" tone={treeTone ?? 'slate'}>
                 <TreeConditionSummary />
               </Panel>
-              <Panel title="Biology" tone="emerald" hint="GDD §5">
+              <Panel id="panel-tree-biology" title="Biology" tone="emerald" hint="GDD §5">
                 <BiologyPanel />
               </Panel>
-              <Panel title="Environment" hint="GDD §13.3">
+              <Panel id="panel-tree-environment" title="Environment" hint="GDD §13.3">
                 <EnvironmentPanel />
               </Panel>
             </div>
@@ -455,70 +553,67 @@ export default function HomePage(): ReactElement {
         ) : null}
         {activeTab === 'economy' ? (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-            <Panel title="Money" tone="emerald">
+            <Panel id="panel-economy-money" title="Money" tone="emerald">
               <MoneyDisplay />
             </Panel>
-            <Panel title="Expenses" tone="amber">
+            <Panel id="panel-economy-expenses" title="Expenses" tone="amber">
               <ExpensesSummary />
             </Panel>
-            <Panel title="Harvest" tone="emerald" hint="GDD §5.4">
+            <Panel id="panel-economy-harvest" title="Harvest" tone="emerald" hint="GDD §5.4">
               <HarvestControls />
             </Panel>
-            <Panel title="Labor" tone="amber" hint="P12-D">
+            <Panel id="panel-economy-labor" title="Labor" tone="amber" hint="P12-D">
               <LaborControls />
             </Panel>
-            <Panel title="Genetic Legacy" tone="amber" hint="GDD §11.2">
-              <SeedControls />
-            </Panel>
-            <Panel title="Reforest" tone="emerald" hint="GDD §10">
+            <Panel id="panel-economy-reforest" title="Reforest" tone="emerald" hint="GDD §10">
               <ReforestControls />
             </Panel>
-            <Panel title="Markets" hint="GDD §8.5">
+            <Panel id="panel-economy-markets" title="Markets" hint="GDD §8.5">
               <PurchaseControls />
             </Panel>
-            <Panel title="International Trade" tone="sky" hint="GDD §15">
+            <Panel id="panel-economy-trade" title="International Trade" tone="sky" hint="GDD §15">
               <TradePanel />
             </Panel>
-            <Panel title="Transactions" hint="Recent">
+            <Panel id="panel-economy-transactions" title="Transactions" hint="Recent">
               <TransactionsPanel />
             </Panel>
-            <Panel title="Currency" hint="Cosmetic only">
+            <Panel id="panel-economy-currency" title="Currency" hint="Cosmetic only">
               <CurrencyCosmeticPicker />
             </Panel>
           </div>
         ) : null}
         {activeTab === 'automation' ? (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <Panel title="Automation" hint="GDD §9 / TDD §12">
+            <Panel id="panel-automation-equipment" title="Automation" hint="GDD §9 / TDD §12">
               <AutomationPanel />
             </Panel>
-            <Panel title="Businesses" hint="GDD §8">
+            <Panel id="panel-automation-businesses" title="Businesses" hint="GDD §8">
               <BusinessesPanel />
             </Panel>
           </div>
         ) : null}
         {activeTab === 'progression' ? (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <Panel title="Objectives" hint="GDD §12 / Endings">
+            <Panel id="panel-progression-objectives" title="Objectives" hint="GDD §12 / Endings">
               <ObjectivesPanel />
             </Panel>
-            <Panel title="Progression" hint="GDD §11">
+            <Panel id="panel-progression-research" title="Progression" hint="GDD §11">
               <ProgressionPanel />
             </Panel>
           </div>
         ) : null}
         {activeTab === 'world' ? (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-            <Panel title="Weather">
+            <Panel id="panel-world-weather" title="Weather">
               <WeatherDisplay />
             </Panel>
-            <Panel title="Resources">
+            <Panel id="panel-world-resources" title="Resources">
               <ResourcesSummary />
             </Panel>
-            <Panel title="Events" hint="GDD §10">
+            <Panel id="panel-world-events" title="Events" hint="GDD §10">
               <EventsPanel />
             </Panel>
-            <Panel title="Policy" hint="GDD §404">
+            <Panel id="panel-world-policy" title="Policy" hint="GDD §404">
               <PolicyPanel />
             </Panel>
           </div>
@@ -526,23 +621,9 @@ export default function HomePage(): ReactElement {
           </div>
         </div>
 
-        {/* DIVIDER TABS — the fore-edge. A parallel quick-switch to the index;
-            both stay in sync via the same activeTab. Hidden on narrow screens. */}
-        <nav className="ct-divtabs" aria-label="System dividers">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              aria-current={activeTab === t.id ? 'true' : undefined}
-              data-testid={`divtab-${t.id}`}
-              className="ct-divtab"
-              onClick={() => setActiveTab(t.id)}
-              aria-label={t.label}
-            >
-              {t.label}
-            </button>
-          ))}
-        </nav>
+        {/* W71: the right-side DIVIDER TABS have been REMOVED. They were a
+            duplicate of the left-side Index navigation. The Index now has
+            expandable subindices that serve as the sole navigation. */}
       </div>
 
       {/* STATUS BAR — speed + save/load/new-game. Always visible (pinned at the
