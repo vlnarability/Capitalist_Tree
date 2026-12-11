@@ -447,6 +447,9 @@ export function initializeState(config: GameConfig): GameState {
         currentGeneration: 1,
         prestigeMultiplier: 1.0,
         historicalRecords: [],
+        // W71 (Phase 1C): Legacy Points — start at 0 (earned from achievements).
+        legacyPoints: 0,
+        legacyPointsSpent: 0,
       },
       generationHistory: [],
     },

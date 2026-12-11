@@ -396,6 +396,9 @@ export function applyPrestigeReset(
         currentGeneration: newGenerationNumber,
         prestigeMultiplier: newPrestigeMultiplier,
         historicalRecords: state.progression.prestige.historicalRecords, // preserved
+        // W71 (Phase 1C): Legacy Points persist across prestige resets.
+        legacyPoints: state.progression.prestige.legacyPoints,
+        legacyPointsSpent: state.progression.prestige.legacyPointsSpent,
       },
       generationHistory: newHistory,
     },
