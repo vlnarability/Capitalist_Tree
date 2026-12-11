@@ -281,6 +281,20 @@ export const environmentStateSchema = z.object({
    * it.
    */
   nutrientRunoff: z.number().nonnegative().default(0),
+  /**
+   * W71 (Phase 1A): Aquatic biodiversity in [0, 1] — 1 = thriving, 0 = dead.
+   * Driven by overfishing (exploit), wetlands + riparian buffers (eco).
+   * Factored into the global biodiversity rollup. Defaults to 0.8 (matches
+   * the terrestrial biodiversity pristine start).
+   */
+  aquaticBiodiversity: z.number().min(0).max(1).default(0.8),
+  /**
+   * W71 (Phase 1A): Environmental awareness in [0, 1] — raised by the
+   * Forest School educational program. Reduces the severity of all pollution
+   * events by `awareness × 50%` + increases the effectiveness of eco
+   * research by 10%. Defaults to 0 (no awareness at start).
+   */
+  environmentalAwareness: z.number().min(0).max(1).default(0),
 });
 export type EnvironmentState = z.infer<typeof environmentStateSchema>;
 

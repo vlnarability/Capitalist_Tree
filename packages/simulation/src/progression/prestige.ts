@@ -396,9 +396,16 @@ export function applyPrestigeReset(
         currentGeneration: newGenerationNumber,
         prestigeMultiplier: newPrestigeMultiplier,
         historicalRecords: state.progression.prestige.historicalRecords, // preserved
+        // W71 (Phase 1C): Legacy Points persist across prestige resets.
+        legacyPoints: state.progression.prestige.legacyPoints,
+        legacyPointsSpent: state.progression.prestige.legacyPointsSpent,
       },
       generationHistory: newHistory,
     },
+    // W71 (Phase 1A): forestry license resets on prestige (new generation,
+    // new legal status). Factions + echoes are preserved via eventState
+    // (which is preserved verbatim above).
+    forestryLicense: false,
   };
 
   const event: SimulationEvent = {

@@ -177,7 +177,13 @@ export const gameStateSchema = z
       // here so the default value matches the full EventState shape.
       objectives: { completed: [], details: {} },
       environment: { lastSoilHealthBand: 0 },
+      // W71 (Phase 1A): factions + echoes default to empty records.
+      factions: {},
+      echoes: {},
     })),
+  // W71 (Phase 1A): forestry license — formalized from the ad-hoc field in
+  // the clear-cut handler. Persists across save/load. Defaults to false.
+  forestryLicense: z.boolean().default(false),
   })
   .superRefine((s, ctx) => {
     // GDD §16.1: The original tree cannot be sold.

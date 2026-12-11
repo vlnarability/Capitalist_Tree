@@ -221,6 +221,18 @@ export const prestigeStateSchema = z.object({
   prestigeMultiplier: z.number().nonnegative().default(1.0),
   /** Ids of historical events recorded for this lineage (GDD §11.3 rewards). */
   historicalRecords: z.array(z.string().min(1)).default([]),
+  /**
+   * W71 (Phase 1C): Legacy Points — meta-progression currency earned from
+   * achievements. Persists across prestige resets. Spent on start-of-game
+   * bonuses in the Legacy Shop (e.g. +1 stewardship, +$1000 starting cash).
+   * Stored as a number (not bigint) since LP values are small integers.
+   */
+  legacyPoints: z.number().int().nonnegative().default(0),
+  /**
+   * W71 (Phase 1C): Legacy Points spent (for displaying remaining balance).
+   * legacyPointsBalance = legacyPoints - legacyPointsSpent.
+   */
+  legacyPointsSpent: z.number().int().nonnegative().default(0),
 });
 export type PrestigeState = z.infer<typeof prestigeStateSchema>;
 
@@ -301,6 +313,8 @@ export const progressionStateSchema = z.object({
     currentGeneration: 1,
     prestigeMultiplier: 1.0,
     historicalRecords: [],
+    legacyPoints: 0,
+    legacyPointsSpent: 0,
   })),
   /** Per-generation history (GDD §11.3 — original tree permanently in history). */
   generationHistory: z.array(generationHistoryEntrySchema).default([]),
