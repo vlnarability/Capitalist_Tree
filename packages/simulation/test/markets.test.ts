@@ -78,8 +78,8 @@ function buy(state: GameState, marketId: string, quantity: number): GameState {
 }
 
 describe('content — market definitions (P3b — GDD §8.5)', () => {
-  it('registers all 8 GDD §8.5 commodity markets', () => {
-    expect(ALL_MARKETS).toHaveLength(8);
+  it('registers all 9 commodity markets (8 GDD §8.5 + W71 lumber)', () => {
+    expect(ALL_MARKETS).toHaveLength(9);
     const ids = ALL_MARKETS.map((m) => m.id);
     expect(ids).toEqual([
       'market:water',
@@ -91,6 +91,8 @@ describe('content — market definitions (P3b — GDD §8.5)', () => {
       'market:equipment',
       'market:labor',
       'market:land',
+      // W71 (playtest 5): lumber market for the exploit-path processing chain.
+      'market:lumber',
     ]);
   });
 
@@ -123,9 +125,9 @@ describe('content — market definitions (P3b — GDD §8.5)', () => {
 });
 
 describe('initial state — markets + accounts seeded (P3b)', () => {
-  it('economy.markets has 8 entries with price === basePrice', () => {
+  it('economy.markets has 9 entries with price === basePrice', () => {
     const s = freshState();
-    expect(s.economy.markets).toHaveLength(8);
+    expect(s.economy.markets).toHaveLength(9);
     for (const m of s.economy.markets) {
       const def = findMarketById(m.id);
       expect(def).toBeDefined();
@@ -297,7 +299,9 @@ describe('pricing model — pure functions (TDD §10.6)', () => {
         lastPriceUpdate: 0,
       }));
       const baseById = new Map(ALL_MARKETS.map((m) => [m.id, parseAmount(m.basePrice, '')]));
-      expect(computeInflationIndex(markets, baseById)).toBeCloseTo(1.625, 6);
+      // W71: 9 markets (8 GDD §8.5 + lumber). 3 at base, 6 at 2× base.
+      // (3×1.0 + 6×2.0) / 9 = 15/9 = 1.6667.
+      expect(computeInflationIndex(markets, baseById)).toBeCloseTo(1.6667, 3);
     });
 
     it('returns 1.0 for empty markets (defensive)', () => {
