@@ -51,6 +51,7 @@ import type {
   ReforestAction,
   ClearCutAction,
   BuyForestryLicenseAction,
+  PurchaseRegionAction,
   LivingExpenseCategory,
   OperateBusinessAction,
   PayExpenseAction,
@@ -217,6 +218,20 @@ export function buyForestryLicense(tick: number): BuyForestryLicenseAction {
   return {
     type: 'buy-forestry-license',
     payload: { tick },
+  };
+}
+
+/**
+ * W71 (Phase 1B): Build a `purchase-region` action — buy an adjacent region
+ * on the 3×3 world map.
+ */
+export function purchaseRegion(regionId: string, tick: number): PurchaseRegionAction {
+  if (!Number.isInteger(tick) || tick < 0) {
+    throw new Error(`purchaseRegion: tick must be a non-negative integer (got ${tick}).`);
+  }
+  return {
+    type: 'purchase-region',
+    payload: { regionId, tick },
   };
 }
 

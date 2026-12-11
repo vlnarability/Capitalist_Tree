@@ -174,3 +174,20 @@ export const buyForestryLicenseActionSchema = z.object({
   }),
 });
 export type BuyForestryLicenseAction = z.infer<typeof buyForestryLicenseActionSchema>;
+
+/**
+ * W71 (Phase 1B): `purchase-region` action — buy an adjacent region on the
+ * 3×3 world map. Costs $500. The region must be adjacent to a region the
+ * player already owns (orthogonal adjacency — no diagonals). Once purchased,
+ * the player can perform eco/exploit actions in that region.
+ */
+export const purchaseRegionActionSchema = z.object({
+  type: z.literal('purchase-region'),
+  payload: z.object({
+    /** The region id to purchase (must exist in eventState.global.regions). */
+    regionId: z.string().min(1),
+    /** Simulation second at which the purchase runs. */
+    tick: z.number().int().nonnegative(),
+  }),
+});
+export type PurchaseRegionAction = z.infer<typeof purchaseRegionActionSchema>;

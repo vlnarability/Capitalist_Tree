@@ -22,6 +22,7 @@ import type {
   ReforestAction,
   ClearCutAction,
   BuyForestryLicenseAction,
+  PurchaseRegionAction,
   HarvestResult,
   SimulationEvent,
   SetSpeedAction,
@@ -51,6 +52,7 @@ import {
   PROVISIONAL_CLEAR_CUT_FINE_CHANCECE,
   PROVISIONAL_CLEAR_CUT_FINE_MULTIPLIER,
   PROVISIONAL_FORESTRY_LICENSE_COST_MINOR,
+  PROVISIONAL_REGION_PURCHASE_COST_MINOR,
   PLAYER_HOME_REGION_ID,
   UnknownActionError,
 } from '@capitalist-tree/shared';
@@ -1065,6 +1067,89 @@ const buyForestryLicenseHandler: ActionListener<BuyForestryLicenseAction> = (sta
   return { state: next, events };
 };
 
+/**
+ * W71 (Phase 1B): `purchase-region` action handler — buy an adjacent region
+ * on the 3×3 world map. Costs $500. The region must be adjacent (orthogonal)
+ * to a region the player already owns.
+ */
+const purchaseRegionHandler: ActionListener<PurchaseRegionAction> = (state, action) => {
+  const { regionId, tick: timestamp } = action.payload;
+  const cost = PROVISIONAL_REGION_PURCHASE_COST_MINOR;
+  const regions = state.eventState.global.regions;
+
+  // Find the target region.
+  const targetIdx = regions.findIndex((r) => r.id === regionId);
+  if (targetIdx === -1) {
+    return { state, events: [] };
+  }
+  const target = regions[targetIdx]!;
+
+  // Already owned?
+  if (target.ownedByPlayer) {
+    return { state, events: [] };
+  }
+
+  // Check adjacency: is the target orthogonally adjacent to any owned region?
+  const ownedRegions = regions.filter((r) => r.ownedByPlayer);
+  const isAdjacent = ownedRegions.some((owned) => {
+    const dx = Math.abs(owned.gridX - target.gridX);
+    const dy = Math.abs(owned.gridY - target.gridY);
+    return (dx === 1 && dy === 0) || (dx === 0 && dy === 1);
+  });
+  if (!isAdjacent) {
+    return { state, events: [] };
+  }
+
+  // Debit the player → authority.
+  const afterPay = transfer(state, {
+    sourceAccount: PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID,
+    destinationAccount: PROVISIONAL_ECONOMY_AUTHORITY_ACCOUNT_ID,
+    amount: cost.toString(10),
+    category: 'sink',
+    description: `Region purchase: ${target.name} ($${Number(cost) / 100})`,
+    timestamp,
+    requestId: `region-purchase-${state.metadata.saveId}-${timestamp}`,
+  });
+
+  let next: GameState = afterPay;
+  const newBalance = next.economy.accounts.find(
+    (a) => a.id === PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID,
+  )?.balance;
+  if (newBalance !== undefined && newBalance !== next.player.personalCash) {
+    next = { ...next, player: { ...next.player, personalCash: newBalance } };
+  }
+
+  // Mark the region as owned.
+  const newRegions = next.eventState.global.regions.map((r, i) =>
+    i === targetIdx ? { ...r, ownedByPlayer: true } : r,
+  );
+  next = {
+    ...next,
+    eventState: {
+      ...next.eventState,
+      global: {
+        ...next.eventState.global,
+        regions: newRegions,
+      },
+    },
+  };
+
+  const events: SimulationEvent[] = [
+    {
+      type: 'biology-notification',
+      at: timestamp,
+      payload: {
+        treeId: state.originalTree.id,
+        severity: 'info',
+        code: 'region-purchased',
+        message: `Purchased region: ${target.name} for $${Number(cost) / 100}. You can now perform actions in this region.`,
+      },
+    },
+  ];
+
+  return { state: next, events };
+};
+
 export const actionHandlers: Record<string, ActionListener> = {
   'no-op': noOp,
   'set-speed': setSpeed as ActionListener,
@@ -1074,6 +1159,7 @@ export const actionHandlers: Record<string, ActionListener> = {
   'reforest': reforestHandler as ActionListener,
   'clear-cut': clearCutHandler as ActionListener,
   'buy-forestry-license': buyForestryLicenseHandler as ActionListener,
+  'purchase-region': purchaseRegionHandler as ActionListener,
   'apply-water': applyWaterHandler as ActionListener,
   'apply-fertilizer': applyFertilizerHandler as ActionListener,
   'purchase': purchaseHandler as ActionListener,

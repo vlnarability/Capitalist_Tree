@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PROVISIONAL_SPEED_MULTIPLIERS } from '../constants/provisional.js';
-import { harvestLeavesActionSchema, plantSeedActionSchema, cutDownTreeActionSchema, reforestActionSchema, clearCutActionSchema, buyForestryLicenseActionSchema } from './actions-biology.js';
+import { harvestLeavesActionSchema, plantSeedActionSchema, cutDownTreeActionSchema, reforestActionSchema, clearCutActionSchema, buyForestryLicenseActionSchema, purchaseRegionActionSchema } from './actions-biology.js';
 import { applyWaterActionSchema, applyFertilizerActionSchema } from './actions-resources.js';
 import {
   purchaseActionSchema,
@@ -88,6 +88,7 @@ export const gameActionSchema = z.discriminatedUnion('type', [
   reforestActionSchema,
   clearCutActionSchema,
   buyForestryLicenseActionSchema,
+  purchaseRegionActionSchema,
   applyWaterActionSchema,
   applyFertilizerActionSchema,
   purchaseActionSchema,

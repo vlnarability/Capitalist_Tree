@@ -108,6 +108,7 @@ import { ObjectivesPanel } from '../components/objectives';
 import { ProgressionPanel } from '../components/progression';
 import { EventsPanel } from '../components/events';
 import { PolicyPanel } from '../components/policy';
+import { RegionMap } from '../components/world/RegionMap';
 import { OfflineModal, CatchUpProgressBar } from '../components/offline';
 // GAP-31 Phase 3: dev-only observability panel (design §5). Gated on IS_DEV so
 // it is never rendered in a production build.
@@ -171,6 +172,7 @@ const SUBTABS: Record<TabId, readonly { id: string; label: string }[]> = {
     { id: 'prestige', label: 'Prestige' },
   ],
   world: [
+    { id: 'regionmap', label: 'World Map' },
     { id: 'weather', label: 'Weather' },
     { id: 'resources', label: 'Resources' },
     { id: 'events', label: 'Events' },
@@ -609,6 +611,9 @@ export default function HomePage(): ReactElement {
         ) : null}
         {activeTab === 'world' ? (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <Panel id="panel-world-regionmap" title="World Map" hint="3×3 Grid">
+              <RegionMap />
+            </Panel>
             <Panel id="panel-world-weather" title="Weather">
               <WeatherDisplay />
             </Panel>
