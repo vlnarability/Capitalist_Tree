@@ -750,3 +750,400 @@ and keep the exploit path's tension high (the inspector, the well-being
 meter, the tree mortality). With all 45 ideas implemented, the game would
 offer three genuinely distinct experiences — constructive, destructive,
 and experimental — each with its own emotional payoff + mechanical depth.
+
+---
+
+## Path to 10/10 — Closing the Gap on Every Dimension
+
+The ratings above identify 7 dimensions scoring below 10. This section
+proposes specific ideas to close each gap. Ideas are tagged with the
+dimension + play style they target.
+
+### Eco: Risk / Tension (7 → 10)
+
+The eco path is too safe. The player invests, the score climbs, the
+endings approach. There's no active threat trying to undo their progress.
+These ideas make the eco path a fight against forces that want to destroy
+what the player has built.
+
+**Eco-T1: Invasive Species Invasion**
+A recurring event (every 40-60 sim-days, scaling with biodiversity —
+higher biodiversity = more attractive target) where an invasive species
+arrives in the region. The invasion targets the player's highest-value
+eco asset: if they have a pollinator sanctuary, the invasive species
+attacks the bees; if they have a food forest, it attacks the fruit trees;
+if they have wetlands, it attacks the aquatic plants. The player has 10
+days to respond via a "Biosecurity Response" action ($100 + requires
+biodiversity > 50% for natural predator support). If they fail to
+respond, the targeted asset is destroyed (lost investment) + biodiversity
+drops 10%. This creates a "defend your investment" tension that the eco
+path currently lacks. The "Biosecurity" achievement unlocks after
+successfully repelling 5 invasions. Adds an active-defense layer — the
+eco player can't just build and forget, they must actively protect what
+they've built.
+
+**Eco-T2: Climate Tipping Points**
+If the global temperature anomaly exceeds 2°C (driven by the exploit
+path or by accumulated background emissions), irreversible climate
+tipping points trigger: the permafrost releases methane (temperature
+jumps +0.5°C permanently), the Amazon shifts from carbon sink to carbon
+source (forest coverage declines 1%/day globally), the Gulf Stream
+weakens (weather becomes more extreme). The eco player must race against
+these tipping points — if they trigger before the player reaches the
+Great Restoration ending, the ending becomes unreachable (the damage is
+permanent). This creates a time-pressure tension: the player can't just
+play slowly and safely, they must outpace the climate. The "Tipping
+Point" achievement unlocks if the player reaches Great Restoration
+before any tipping point triggers. The tipping points are visible on
+the World tab as a "climate clock" — a progress bar showing how close
+the temperature is to each threshold.
+
+**Eco-T3: Political Backlash from Exploit-Aligned Factions**
+A faction system: if the player goes heavily eco, an "Industrial Lobby"
+NPC faction gains influence and pushes back. They lobby the government
+to cut eco subsidies, impose "regulatory reform" that weakens
+environmental protections (raising the fine threshold for clear-cutting
+so the exploit path becomes more viable for competitors), and run
+misinformation campaigns that temporarily reduce the stewardship score
+by 1 (the public is confused about whether eco actions are actually
+helping). The player can counter-lobby ($200 per cycle, 30 sim-days) or
+build a "Public Education" campaign ($500, one-time, permanently
+reduces the lobby's influence). If the lobby's influence exceeds 70%,
+they trigger a "Zoning Reform" event that converts one of the player's
+eco assets into a developable parcel (the asset is destroyed, the player
+gets $200 compensation). This creates a political defense layer — the
+eco player must maintain public support, not just ecological health.
+
+**Eco-T4: Ecosystem Collapse Cascade**
+If any single eco indicator (biodiversity, forest coverage, soil health,
+resilience) drops below 30% — even temporarily, from a pest event or a
+drought — a collapse cascade can trigger: the low indicator drags down
+the others (biodiversity < 30% → forest coverage starts declining from
+lack of seed dispersal; forest < 30% → soil health declines from erosion;
+soil < 30% → biodiversity declines from nutrient loss). The cascade
+accelerates each day it's not addressed. The player must break the
+cascade by investing heavily in the weakest indicator (e.g. emergency
+reforest if forest is the bottleneck, emergency compost if soil is the
+bottleneck). Emergency actions cost 2× normal. This creates a "death
+spiral" threat — the eco player can't let any indicator get too low,
+even briefly, or the whole system can unravel. The "Pulling Back from
+the Brink" achievement unlocks after breaking a collapse cascade that
+had progressed past 2 indicators.
+
+**Eco-T5: The Old-Growth Dilemma**
+A late-game moral tension: the original tree, if it survives to
+maturity (365+ sim-days), becomes an "old-growth" tree with unique
+ecological value (+10% biodiversity, +5% resilience, a permanent
+stewardship +1). But it also becomes worth $5000 as timber (vs $100
+for a sapling). The exploit path's "cut-down-tree" action is always
+available. The player faces a genuine dilemma: cut the old-growth tree
+for a massive payout (funding 10+ reforest plantings), or preserve it
+for the permanent eco bonus. If they cut it, a "Memorial Grove" event
+triggers — the player can plant a circle of trees around the stump,
+which provides a permanent +2% biodiversity but also a permanent -1
+stewardship (the guilt of killing an ancient tree). This is a
+non-mechanical tension — the player must decide what kind of
+steward they are. There's no right answer. The "Difficult Choice"
+achievement unlocks either way, but the genealogy family tree records
+the decision for posterity.
+
+### Eco: Decision Depth (8 → 10) + Variety / Replayability (8 → 10)
+
+The eco path has 16 investments but they're all "buy and benefit." These
+ideas add interdependence, trade-offs, and specialization paths.
+
+**Eco-D1: Ecosystem Synergy System**
+Eco assets provide bonuses to ADJACENT eco assets, creating a spatial
+puzzle. A pollinator sanctuary next to a food forest triples the food
+forest's yield. A wetland next to a riparian buffer doubles the water
+filtration. A wildlife corridor connecting a seed bank to a reforested
+area boosts the reforest's biodiversity gain by 50%. But placing
+incompatible assets adjacent creates penalties: a composting facility
+next to a pollinator sanctuary (smell disturbs the bees) reduces the
+sanctuary's output by 30%. The player must plan their eco asset
+placement like a city planner, creating synergistic clusters. This adds
+a spatial-strategy layer that dramatically increases decision depth +
+replayability (each run's layout is different based on terrain + event
+sequence). The World tab gains a "placement grid" view showing synergy
+bonuses + penalty zones.
+
+**Eco-D2: Specialization Masteries**
+Instead of buying everything, the player can pursue a "Mastery" in one
+eco discipline by investing heavily (5+ assets of the same type). A
+Pollinator Master (5+ apiaries/sanctuaries) unlocks a unique "Royal
+Jelly" product worth $500/unit. A Water Master (5+ wetlands/buffers)
+unlocks a "Living Filter" that passively cleans the entire region's
+water. A Soil Master (5+ biochar/composting) unlocks "Terra Petra
+Superior" — a soil amendment that permanently maxes soil health. But
+pursuing a Mastery locks out the others (you can't be a Pollinator
+Master AND a Soil Master in the same run). This forces specialization +
+creates 5+ distinct eco play styles (pollinator, water, soil, forest,
+energy) instead of one generic "buy everything" path. Each Mastery has
+its own achievement + ending variant.
+
+**Eco-D3: Seasonal Eco Strategy**
+Each season favors a different eco action: spring is best for reforest
+(growth bonus), summer is best for pollinator sanctuaries (peak
+forage), autumn is best for composting (leaf fall), winter is best for
+biochar (slow pyrolysis in cold weather is more efficient). Acting
+in-season gives a 50% bonus to the action's effect; acting out-of-season
+gives a 30% penalty. The player must plan their eco investment calendar
+around the seasons, creating a timing layer. The seasonal calendar
+already exists as a universal idea — this links it directly to eco
+gameplay. The "Seasonal Steward" achievement unlocks for completing one
+full year with all in-season actions.
+
+### Exploit: Emotional Payoff (8 → 10) + Variety / Replayability (8 → 10)
+
+The exploit path's emotional payoff (thrill + dread) is strong but
+niche. These ideas broaden the emotional range + add variety.
+
+**Exploit-E1: The Reckoning**
+A late-game event that triggers when the exploit path has done
+catastrophic damage (biodiversity < 10%, forest < 10%, soil health <
+20%). A "Reckoning" cinematic plays: the environmental inspector
+returns with a court order, the tree's condition is "Terminal," the
+well-being meter is at zero, and the player faces a final choice:
+- **Flee:** Abandon the plot, keep the cash, get the "Fugitive" ending
+  (the save is marked as a fugitive run — in future generations, a
+  bounty hunter NPC tracks the player).
+- **Face Justice:** Surrender, lose 90% of cash, get the "Convicted"
+  ending (the save is marked as a convicted run — in future generations,
+  the player starts with a -1 stewardship penalty but +1 starting cash
+  from "underground connections").
+- **Redemptive Pivot:** If the player has ANY eco research unlocked,
+  a third option appears: a desperate 30-day restoration sprint. If
+  the player can raise biodiversity + forest + soil above 30% in 30
+  days, they get the "Last-Minute Redemption" ending (the rarest +
+  most emotionally powerful ending in the game). If they fail, the
+  tree dies + the "Tragic End" ending triggers.
+
+This transforms the exploit path's endgame from a gradual decline
+into a dramatic narrative climax with a genuine moral choice. The
+"Reckoning" is the exploit path's emotional payoff — not just thrill +
+dread, but reckoning, consequence, and (possibly) redemption.
+
+**Exploit-E2: Rival Competitors**
+AI-controlled rival exploiters operate in adjacent regions, creating
+a competitive dynamic. The rivals clear-cut, mine, and pollute their
+own regions, and their pollution drifts into the player's region
+(cross-region contamination). The player can:
+- **Out-compete:** produce more than the rival (market share
+  mechanics — whoever produces more lumber controls the market price).
+- **Sabotage:** pay $500 to sabotage a rival's operation (30% chance
+  of success, 70% chance of retaliation — the rival sabotages the
+  player back).
+- **Collaborate:** form a "cartel" with the rival to fix prices (both
+  profit, but the combined pollution triggers a global environmental
+  crisis faster).
+
+Rivals create a competitive tension that doesn't exist in the current
+single-player eco system. Each rival has a personality (Aggressive,
+Cautious, Sneaky) that determines their strategy + response to the
+player's actions. The "Monopoly" achievement unlocks for bankrupting
+all rivals. The "Cartel" achievement unlocks for forming a cartel with
+all rivals.
+
+**Exploit-E3: The Dynastic Exploit Legacy**
+When the player prestiges after an exploit run, the next generation
+inherits the consequences: starting biodiversity is 10% lower, soil
+health is 5% lower, the home region's forest coverage starts at 20%
+(was 40%). But the player also inherits "Old Money" — +$2000 starting
+cash + a free forestry license. The genealogy family tree shows the
+"dark generations" with a different color. After 3 exploit-heavy
+generations, a "Dynastic Curse" event triggers: the land is so
+degraded that the only ending reachable is "Last Tree Standing" — the
+game forces the player to complete the destruction their ancestors
+started. Alternatively, a single eco-heavy generation can break the
+curse (the "Breaking the Cycle" achievement). This adds a multi-
+generational narrative weight to the exploit path — your choices
+don't just affect this run, they affect every future run.
+
+### Exploit: Progression Satisfaction (9 → 10)
+
+**Exploit-P1: The Vertical Integration Milestone**
+When the player owns the full supply chain (e.g. mine → coal plant →
+grid + oil derrick → plastic plant → consumer goods + clear-cut →
+sawmill → lumber), a "Vertical Integration" bonus activates: all
+supply-chain businesses operate at 150% efficiency + 20% lower
+maintenance (the player eliminates middleman costs). A special
+"Industrial Empire" ending becomes available: own all 6 supply chain
+levels (0-5) + reach $100,000 net worth + stewardship ≤ 2. This
+ending is the exploit path's equivalent of the Great Restoration —
+a clear, ambitious goal that rewards the player for building the
+complete exploit machine. The ending cinematic shows the player's
+industrial empire from space (a sprawling, smog-covered landscape
+with a single dead tree at the center). This gives the exploit path
+the same "definitive endgame goal" that makes the eco path's Great
+Restoration so satisfying.
+
+### Freeplay: Progression Satisfaction (7 → 10)
+
+**Freeplay-P1: The Balanced Path Ending**
+A new ending specifically for the freeplay path: "The Balanced Path."
+Requirements: stewardship stays between 4 and 6 for 100 consecutive
+sim-days + reach $5000 net worth + own at least one eco asset + one
+exploit asset. This ending celebrates the player who neither
+committed to pure restoration nor pure destruction, but found a
+sustainable middle ground. The ending cinematic shows a landscape
+that's neither pristine nor destroyed — a working landscape with a
+healthy tree, a small solar array, a modest logging operation, and a
+thriving community. This gives the freeplay path a definitive goal
+that's just as meaningful as the eco + exploit endings, but requires
+a completely different play style (moderation + balance rather than
+commitment to one extreme).
+
+**Freeplay-P2: Dynamic Quest System**
+A procedural quest generator that creates personalized goals based
+on the player's current state. Examples:
+- "The Merchant's Request": sell 50 units of lumber within 10 days
+  (rewards $500 + a trade route discount).
+- "The Conservationist's Challenge": raise biodiversity by 10%
+  within 15 days (rewards a free eco research node).
+- "The Mayor's Dilemma": the town needs $1000 for infrastructure —
+  donate it (stewardship +1) or refuse (the town's economy shrinks,
+  reducing all market prices by 10% for 30 days).
+- "The Rival's Taunt": a competitor challenges the player to
+  out-produce them in lumber within 20 days (winner takes $1000
+  from the loser).
+
+Quests are generated every 20-30 sim-days, scaled to the player's
+current capabilities. The player can have up to 3 active quests.
+Completing 10 quests unlocks the "Quest Master" achievement + a
+permanent +5% to all production. This gives the freeplay path a
+structured progression that adapts to whatever the player is doing,
+eliminating the "aimless" feeling that currently drags down the
+freeplay score.
+
+### Freeplay: Emotional Payoff (7 → 10)
+
+**Freeplay-E1: The Pivot Cinematic**
+When the player crosses the stewardship threshold from EXPLOITATION
+(≤3) to BALANCED (4-6) or from BALANCED to SUSTAINABILITY (≥7) for
+the first time in a run, a short cinematic plays:
+- **Exploitation → Balanced:** "You look at the stump where the
+  forest once stood. The axe feels heavier now. You decide to try
+  something different." The screen transitions from a harsh, desaturated
+  palette to the normal palette.
+- **Balanced → Sustainability:** "The first new shoot breaks through
+  the soil. A bird lands on the sapling — the first you've seen in
+  months. You allow yourself a small smile." The screen transitions
+  from the normal palette to the warm, vibrant Floral palette.
+- **Sustainability → Balanced (reverse):** "The solar panel hums
+  quietly. The sawmill awaits. You tell yourself it's just this once."
+  The Floral palette slowly desaturates.
+- **Balanced → Exploitation (reverse):** "The forest falls. The cash
+  register rings. You don't look back." The palette goes cold + harsh.
+
+These cinematics give the freeplay pivot emotional weight — it's not
+just a number changing, it's a narrative moment. The first pivot in
+each direction is the most impactful; subsequent pivots are briefer.
+The "Crossroads" achievement unlocks for pivoting in both directions
+in a single run.
+
+**Freeplay-E2: The Letter from the Future**
+At the end of each freeplay run (when the player reaches an ending or
+the tree dies), the game generates a "letter from the future" — a
+procedurally written epilogue that describes what happened to the
+land after the player's stewardship ended. The letter is based on the
+final state:
+- If biodiversity > 80%: "The forest you planted grew into a cathedral
+  of green. Deer returned. The river ran clear. Children played in the
+  shade of trees they didn't plant, but you did."
+- If biodiversity < 20%: "The land you left behind is a dust bowl.
+  The river is dry. The last bird left years ago. Sometimes the wind
+  carries the sound of an axe, but there are no trees left to fell."
+- If stewardship stayed between 4-6: "The land you left is a working
+  landscape — neither wild nor ruined. The tree still stands. The
+  mill still turns. It's not perfect, but it endures."
+
+The letter is saved to the genealogy family tree, creating a literary
+record of each generation's legacy. This transforms the freeplay
+path's emotional payoff from "you reached a number" to "you wrote a
+story," making every run feel meaningful regardless of which ending
+was reached.
+
+### Freeplay: Risk / Tension (7 → 10)
+
+**Freeplay-T1: The Hybrid Fragility**
+The freeplay path's ability to do both eco + exploit actions is its
+strength, but also its vulnerability. A new "systemic fragility"
+mechanic: if the player has BOTH high-exploit assets (oil derrick,
+strip mine, factory farm) AND high-eco assets (pollinator sanctuary,
+food forest, genetic reservoir) simultaneously, a "Systemic
+Contradiction" tension builds. Each day both types are active, there's
+a 2% chance of a "Crisis Event" where the contradiction manifests:
+- The factory farm's runoff poises the pollinator sanctuary's bees
+  (apiary output halves for 10 days).
+- The oil derrick's spill contaminates the food forest's soil (food
+  forest output drops 50% for 20 days).
+- The strip mine's dust chokes the wetland's filtration (water
+  quality drops 30% for 15 days).
+
+The player can resolve the contradiction by selling off one type of
+asset (committing to a path) or by building a "Buffer Zone" ($300,
+a no-build strip that prevents cross-contamination between adjacent
+assets). This creates a genuine tension for the freeplay path: the
+more the player does both, the more fragile their system becomes.
+The "Walking the Tightrope" achievement unlocks for reaching an
+ending with both eco + exploit assets active + no crisis events
+triggered.
+
+### Universal: Closing Remaining Gaps
+
+**Universal-1: The Living World Chronicle**
+A persistent, auto-generated chronicle that records every significant
+event in the game as a narrative paragraph, creating a running story
+of the player's run. Examples:
+- "Day 14: The player planted a tree. The forest coverage rose to 45%.
+  A robin was spotted in the new branches."
+- "Day 23: The player clear-cut the eastern forest. The timber sold
+  for $87. The stewardship score fell to 4. A fox left the area."
+- "Day 47: A pest outbreak struck. The player's biosecurity response
+  failed. The pollinator sanctuary was lost. The silence was deafening."
+
+The chronicle is viewable on the Progression tab + is saved to the
+genealogy family tree. It transforms the game from a spreadsheet into
+a story. The "Author" achievement unlocks when the chronicle reaches
+1000 entries. This boosts emotional payoff across ALL play styles —
+every action, good or bad, becomes a sentence in a story the player
+is writing. It's the lowest-effort, highest-impact idea in this
+document.
+
+**Universal-2: The Echo System**
+Previous generations' choices leave "echoes" — persistent
+environmental ghosts that the current generation must deal with:
+- If a previous generation clear-cut heavily, the current generation
+  starts with a "haunted forest" — a patch of dead trees that can't
+  be reforested until the player performs a "Memorial Planting"
+  ($200, a ceremonial tree that exorcises the echo).
+- If a previous generation reached the Great Restoration ending, the
+  current generation starts with a "blessed soil" — soil health starts
+  at 80% (was 64%) + a rare species from the previous generation's
+  seed bank is already planted.
+- If a previous generation killed the old-growth tree, the current
+  generation starts with a "cursed stump" — the original tree's
+  growth rate is 20% slower until the player builds a "Memorial Grove"
+  around the stump.
+
+Echoes create a narrative through-line across prestige resets, making
+each generation feel connected to the ones before it. The "Echo
+Hunter" achievement unlocks for encountering all 10 echo types.
+
+### Summary: What Each Dimension Needs to Reach 10/10
+
+| Play Style | Dimension | Current | Key Gap | Solution |
+|-----------|-----------|---------|---------|----------|
+| Eco | Tension | 7 | Too safe — no active threats | Eco-T1 through T5: invasives, tipping points, political backlash, collapse cascades, old-growth dilemma |
+| Eco | Decision Depth | 8 | All investments are independent | Eco-D1: synergy system (spatial puzzle), Eco-D2: specialization masteries (lock-out paths) |
+| Eco | Replayability | 8 | One optimal build | Eco-D2: 5+ mastery specializations, Eco-D3: seasonal eco strategy |
+| Exploit | Emotional Payoff | 8 | Thrill+dread is niche | Exploit-E1: The Reckoning (moral climax), Exploit-E3: dynastic legacy |
+| Exploit | Replayability | 8 | One optimal supply chain | Exploit-E2: rival competitors, Exploit-E3: dynastic consequences |
+| Exploit | Progression | 9 | No definitive endgame | Exploit-P1: Vertical Integration + Industrial Empire ending |
+| Freeplay | Progression | 7 | No clear goal | Freeplay-P1: Balanced Path ending, Freeplay-P2: dynamic quest system |
+| Freeplay | Emotional Payoff | 7 | Pivot is mechanical, not narrative | Freeplay-E1: pivot cinematics, Freeplay-E2: letter from the future |
+| Freeplay | Tension | 7 | Can always pivot away | Freeplay-T1: systemic fragility (eco+exploit contradiction crises) |
+
+**Total new ideas: 18** (5 eco, 5 exploit, 5 freeplay, 3 universal).
+Combined with the existing 45, that's **63 ideas** — enough to make
+every dimension of every play style a 10/10.
