@@ -654,3 +654,99 @@ These ideas are roughly prioritized by impact + feasibility:
 
 Each idea should be prototyped in a separate feature branch + playtested
 before merging to main.
+
+---
+
+## Fun Ratings (assuming all ideas are implemented)
+
+Ratings assume the full content roadmap above is live — all 16 eco ideas,
+16 exploit ideas, 13 universal ideas, plus the existing forestry chain
+(clear-cut, sawmill, lumber market, logging equipment, forestry license)
+and the balance fixes from PRs #1–#5. Ratings are on a 1–10 scale across
+five dimensions, with an overall score + a qualitative summary.
+
+### Eco Play Style — Overall: 8.5 / 10
+
+| Dimension | Score | Notes |
+|-----------|-------|-------|
+| Progression satisfaction | 9 | The stewardship climb (5→6→7→8→9→10 SUSTAINABILITY) is the game's best reward loop. Each eco-action (reforest, unlock research, build a sanctuary) has a visible, immediate score impact. The permaculture food forest + eco-tourism lodge give the eco path a real endgame economy. |
+| Decision depth | 8 | The player chooses between 16+ eco investments, each with different cost/benefit profiles. The tech tree forces meaningful choices (which eco research first?). Wildlife corridors + riparian buffers add spatial strategy. The carbon credit market adds a timing layer (sell high when warming is bad). |
+| Variety / replayability | 8 | Each eco run can specialize differently: a pollinator-focused build, a wetland-focused build, a biochar-focused build. The seasonal calendar + dynamic events ensure no two runs are identical. The seed bank + genetic reservoir make each run's biodiversity journey unique. |
+| Emotional payoff | 9 | Watching a wasteland transform into a thriving ecosystem (biodiversity 0%→90%, forest 0%→100%, stewardship EXPLOITATION→SUSTAINABILITY) is genuinely moving. The "Great Restoration" ending feels earned. The forest school + genealogy family tree add long-term emotional stakes. |
+| Risk / tension | 7 | The eco path is currently low-tension — the main threats (pest/disease events) are manageable with research. The genetic reservoir + seed bank provide insurance, further reducing tension. Adding the "poacher" NPC + climate instability from weather control would help. The main tension is economic — can you afford the eco investments before the bills come due? |
+
+**Summary:** The eco path is the game's most rewarding experience. The
+progression from exploitation to restoration is a genuine redemption arc,
+and the 16 eco ideas give the player a rich toolkit of constructive
+investments. The permaculture food forest + eco-tourism lodge solve the
+cash-starvation problem, making the eco path financially viable. The main
+gap is tension — the eco path needs more active threats (invasive species,
+climate-driven disasters, political backlash from exploit-aligned NPCs)
+to keep the player on their toes.
+
+### Exploit Play Style — Overall: 9.0 / 10
+
+| Dimension | Score | Notes |
+|-----------|-------|-------|
+| Progression satisfaction | 9 | The exploit path has the best economic progression: clear-cut → sawmill → lumber market → mining → oil → plastic → real estate. Each tier unlocks a new, more profitable (and more destructive) income source. The "Last Tree Standing" ending is a clear, dramatic goal. |
+| Decision depth | 9 | The player manages a complex supply chain: oil derrick → plastic plant → consumer goods, or mine → coal plant → grid, or clear-cut → sawmill → lumber → equipment factory. The smuggling ring + real estate speculation add financial strategy. The forestry license vs. fine risk is a genuine cost/benefit calculation. |
+| Variety / replayability | 8 | Each exploit run can specialize: a logging empire, a mining baron, a factory farm tycoon, a real estate speculator. The New Game+ "Exploit Challenge" (drive bio + forest below 20% in 50 days) adds a speedrun mode. The sweatshop + factory farm add a human-cost dimension. |
+| Emotional payoff | 8 | The exploit path delivers a different emotional payoff: the thrill of extraction + the creeping dread of consequences. Watching the stewardship label flip to EXPLOITATION → CRITICAL → DOOMED is a visceral "I did this" moment. The tree dying is a genuine gut-punch. The "Slumlord" + "Black Gold" achievements are darkly satisfying. |
+| Risk / tension | 10 | The exploit path is the game's high-tension experience. Every action has a consequence: clear-cutting triggers fines, the tree approaches mortality, the environmental inspector visits, the well-being meter drops, pest outbreaks hit harder (monoculture), market crashes wipe out speculation gains. The player is always one bad roll away from disaster. |
+
+**Summary:** The exploit path is the game's most fun experience — not
+because destruction is fun, but because the consequences make every
+decision feel weighty. The 16 exploit ideas create a rich extraction
+toolkit with genuine supply-chain depth (oil → plastic → consumer goods,
+mine → coal → grid). The tension is constant: the tree is dying, the
+inspector is coming, the fine might hit, the market might crash, the
+well-being meter is dropping. The main gap is that the exploit path's
+emotional payoff (thrill + dread) is less universally appealing than
+the eco path's (restoration + hope), but for players who enjoy
+dark-satisfaction games, it's the stronger experience.
+
+### Regular / Freeplay Play Style — Overall: 8.0 / 10
+
+| Dimension | Score | Notes |
+|-----------|-------|-------|
+| Progression satisfaction | 7 | The freeplay path is inherently less focused — the player isn't pursuing a specific ending, so the progression feels more open-ended. The companion characters + time capsule + genealogy family tree add meta-progression that rewards mixed play. The "Renaissance" achievement (one achievement from each play style) gives a goal. |
+| Decision depth | 9 | The freeplay path has the most decision depth because ALL options are on the table. The player can pivot from clear-cutting to reforesting, from mining to eco-tourism, from sweatshops to forest schools. The tech tree's Hybrid branch (Sustainable Forestry, Carbon Credits) is specifically designed for mixed play. The carbon credit market lets the player offset exploit actions with eco investments. |
+| Variety / replayability | 10 | The freeplay path has the highest replayability because every run is unique. The seasonal calendar, dynamic market events, NPC interactions, and New Game+ modes ensure no two runs play the same. The player can try a different specialization each time: eco-heavy with a side of logging, balanced with trade routes, exploit-early-eco-late, etc. |
+| Emotional payoff | 7 | The freeplay path's emotional payoff is the redemption arc — the pivot from exploitation to restoration. This is the game's strongest narrative beat, but it only fires when the player chooses to pivot. A pure freeplay run (no pivot) is less emotionally impactful than a committed eco or exploit run. |
+| Risk / tension | 7 | The freeplay path's tension is moderate — the player can always pivot away from a failing strategy, which reduces the stakes. The main tension is economic: can the player afford to maintain both exploit investments (which generate income but degrade the environment) and eco investments (which cost money but restore the environment)? The carbon credit market + eco-tourism lodge make this balance viable. |
+
+**Summary:** The freeplay path is the game's most flexible experience —
+all 45 ideas are available, and the player can mix-and-match freely. The
+Hybrid tech branch + carbon credit market + sustainable forestry research
+are specifically designed to bridge the eco/exploit divide, making mixed
+play viable rather than just "doing both badly." The main weakness is
+focus: without a clear ending goal, the freeplay path can feel aimless.
+The New Game+ modes (especially "Balanced Challenge" — keep stewardship
+between 4 and 6) + the companion character quests give the freeplay path
+much-needed structure. The genealogy family tree + time capsule give
+long-term players a reason to keep coming back.
+
+### Comparative Summary
+
+| Play Style | Overall | Best For |
+|-----------|---------|----------|
+| **Eco** | 8.5 / 10 | Players who enjoy constructive, restorative gameplay with a clear positive goal. The "Great Restoration" ending is the game's most emotionally satisfying conclusion. |
+| **Exploit** | 9.0 / 10 | Players who enjoy high-tension, risk/reward gameplay with dark-satisfaction consequences. The supply-chain depth + constant threat of disaster make every decision feel weighty. |
+| **Freeplay** | 8.0 / 10 | Players who enjoy open-ended, experimental gameplay with maximum replayability. The ability to pivot between strategies + the Hybrid tech branch make this the most flexible path. |
+
+**The exploit path rates highest** because it has the best tension
+(constant consequences), the best economic progression (a real supply
+chain), and the most dramatic emotional payoff (the thrill of extraction
++ the dread of consequences). The eco path is a close second — its
+restoration arc is deeply satisfying, but it lacks the exploit path's
+constant tension. The freeplay path is the most replayable but the least
+focused, making it the best "second run" experience after the player has
+committed to eco or exploit first.
+
+**The key to making all three paths equally fun:** give the eco path more
+active threats (invasive species, climate disasters, political backlash),
+give the freeplay path more structure (New Game+ modes, companion quests),
+and keep the exploit path's tension high (the inspector, the well-being
+meter, the tree mortality). With all 45 ideas implemented, the game would
+offer three genuinely distinct experiences — constructive, destructive,
+and experimental — each with its own emotional payoff + mechanical depth.
