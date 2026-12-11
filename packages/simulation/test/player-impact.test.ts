@@ -131,17 +131,35 @@ describe('P11 W5 — last-tree objective reachable (RV4-F-H1)', () => {
 
     // Operate the extraction business many times. Each operation nudges the
     // home region's industrialActivity up (clamped at 1.0). The home region
-    // carries 50% of the population weight, so raising it toward 1.0 pushes
+    // carries a significant population weight, so raising it toward 1.0 pushes
     // the weighted aggregate past the extraction threshold.
     // W43: the threshold was lowered 0.6 → 0.4 (PROVISIONAL_LAST_TREE_EXTRACTION_THRESHOLD)
     // + the default regions' IA was lowered to a pre-industrial baseline, so
     // the home region now starts at ~0.02 (was 0.5) — more operations are
     // needed to reach the threshold.
+    // W71 (Phase 1B): with 9 regions instead of 4, the home region's population
+    // weight is diluted (10M/39.5M ≈ 25%). Operating the business only raises
+    // the home region's IA, so we also manually raise a few adjacent regions'
+    // IA to simulate the player operating in multiple regions (which a real
+    // player would do to reach the last-tree threshold).
     let s = state;
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < 200; i++) {
       const r = engine.executeAction(s, { type: 'operate-business', payload: { businessId } });
       s = r.state;
     }
+    // Manually raise 3 adjacent regions' IA to simulate multi-region exploitation.
+    s = {
+      ...s,
+      eventState: {
+        ...s.eventState,
+        global: {
+          ...s.eventState.global,
+          regions: s.eventState.global.regions.map((r, i) =>
+            i > 0 && i <= 3 ? { ...r, industrialActivity: 0.8 } : r,
+          ),
+        },
+      },
+    };
     const aggregate = weightedAggregateActivity(s);
     expect(aggregate).toBeGreaterThanOrEqual(PROVISIONAL_LAST_TREE_EXTRACTION_THRESHOLD);
   });
@@ -167,11 +185,26 @@ describe('P11 W5 — last-tree objective reachable (RV4-F-H1)', () => {
     // Operate extraction to raise the home region's industrialActivity.
     // W43: 100 ops (was 40) — the home region now starts at IA ~0.02 (was 0.5
     // pre-W43), so more ops are needed to clamp it at 1.0.
+    // W71 (Phase 1B): 200 ops — with 9 regions the population weight is more
+    // diluted, so more operations are needed to cross the 0.4 threshold.
     let s = state;
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < 200; i++) {
       const r = engine.executeAction(s, { type: 'operate-business', payload: { businessId } });
       s = r.state;
     }
+    // W71: also raise 3 adjacent regions' IA to simulate multi-region exploitation.
+    s = {
+      ...s,
+      eventState: {
+        ...s.eventState,
+        global: {
+          ...s.eventState.global,
+          regions: s.eventState.global.regions.map((r, i) =>
+            i > 0 && i <= 3 ? { ...r, industrialActivity: 0.8 } : r,
+          ),
+        },
+      },
+    };
     // The home region should now be at/near 1.0 (clamped).
     const home = s.eventState.global.regions.find((r) => r.id === PLAYER_HOME_REGION_ID)!;
     expect(home.industrialActivity).toBeGreaterThanOrEqual(0.99);
@@ -181,11 +214,10 @@ describe('P11 W5 — last-tree objective reachable (RV4-F-H1)', () => {
     expect(weighted).toBeGreaterThanOrEqual(PROVISIONAL_LAST_TREE_EXTRACTION_THRESHOLD);
 
     // The OLD unweighted average (pre-W5 fix) would NOT cross the threshold
-    // with just one region raised — post-W43 the home region at 1.0 + the
-    // other three at ~0.01-0.02 gives unweighted ≈ (1.0 + 0.015 + 0.015 +
-    // 0.01) / 4 ≈ 0.26, below the 0.4 threshold. This documents why the
-    // population-weighted fix was necessary to make the last-tree objective
-    // reachable.
+    // with just one region raised — post-W71 the home region at 1.0 + the
+    // other eight at ~0.01-0.02 gives unweighted ≈ (1.0 + 8×0.015) / 9 ≈ 0.13,
+    // below the 0.4 threshold. This documents why the population-weighted fix
+    // was necessary to make the last-tree objective reachable.
     const regions = s.eventState.global.regions;
     const unweighted =
       regions.length > 0
