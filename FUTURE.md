@@ -117,6 +117,76 @@ fuels). Requires a river or coastline for the hydro component. The "Energy
 Independence" achievement unlocks when the cooperative meets 100% of the
 region's energy demand.
 
+### 12. Biochar Production Facility
+
+A kiln ($400) that converts dead organic matter (fallen branches, harvested
+foliage, pest-damaged leaves) into biochar — a stable carbon-sequestration
+soil amendment. Each batch (5 sim-days) consumes 10 organic waste units +
+produces 3 biochar units. Each biochar unit permanently increases soil health
+by 2% (biochar doesn't decay) + sequesters 0.1 tons CO₂ (eligible for carbon
+credits). The facility is the eco-path's answer to the pulp mill — it turns
+waste into a permanent asset rather than a disposable product. The "Terra
+Preta" achievement unlocks at 100 biochar units produced (named after the
+Amazonian dark earth created by pre-Columbian biochar).
+
+### 13. Beekeeping Apiary
+
+A modular apiary system ($120 per hive) that produces honey (a sellable
+commodity at $15/unit, 1 unit/hive/5 days) + boosts crop yields in the
+surrounding region by 25% (pollination services). Hives require biodiversity
+> 40% to survive — below that, the bees lack forage and the hive collapses
+(consuming the $120 investment). A "Queen Breeding" research ($200) unlocks
+the ability to breed resistant queens that survive at biodiversity > 25% +
+produce 50% more honey. The apiary creates a tangible link between ecosystem
+health and economic output — the eco-player's honey farm scales with their
+environmental stewardship. The "Honey Baron" achievement unlocks at $10,000
+in honey revenue.
+
+### 14. Forest School Educational Program
+
+A community facility ($350) that educates local children about ecology,
+creating a long-term stewardship culture. Each program cycle (30 sim-days)
+permanently raises the region's "environmental awareness" sub-indicator by
+5% (caps at 50%). Environmental awareness reduces the severity of all
+pollution events by 1% per point (at 50% awareness, pollution events are
+50% less severe) + increases the effectiveness of eco research by 10%. The
+school also generates a small income from tuition ($10/sim-day). The "Roots
+and Shoots" achievement unlocks when 3 generations of students have passed
+through the program (90 sim-days of continuous operation). This is the
+eco-path's slowest but most permanent investment — cultural change that
+outlasts any single tree.
+
+### 15. Genetic Diversity Reservoir
+
+A cryogenic storage facility ($600) that preserves genetic samples from
+every species the player encounters. Unlike the seed bank (which stores
+plant species), the reservoir stores animal + fungal + microbial samples.
+Each stored sample provides a passive +0.1% biodiversity recovery rate
+(stacks up to +5% at 50 samples) + insurance against extinction events —
+if a species would go extinct (biodiversity drops below 0.2), the reservoir
+can reintroduce it (one-time, consumes 3 stored samples, restores 5%
+biodiversity). The reservoir requires liquid nitrogen (ongoing energy cost:
+2 kWh/day) to maintain. The "Ark" achievement unlocks at 100 stored samples.
+The reservoir is the ultimate insurance policy for a long eco run — it
+prevents the catastrophic biodiversity collapses that pest/disease events
+can cause.
+
+### 16. Permaculture Food Forest
+
+A self-sustaining multi-story food production system ($500) that mimics a
+natural forest ecosystem. Combines canopy trees (the original tree),
+understory fruit trees, shrubs (berries), ground cover (herbs), and root
+crops in a single integrated plot. Generates $40/sim-day in diverse food
+products (fruits, nuts, herbs, roots) with zero maintenance cost after
+establishment (the system is self-fertilizing via nitrogen-fixing
+understory species + self-pollinating via the pollinator sanctuary).
+Requires biodiversity > 50% + soil health > 60% to establish. The food
+forest reduces the player's food expenses by 50% (home-grown food) +
+provides a +0.3%/day biodiversity boost (the diverse plantings create
+habitat). The "Edible Ecosystem" achievement unlocks at 3 food forests.
+This is the eco-path's endgame economy — a self-sustaining system that
+generates income + food + biodiversity simultaneously.
+
 ---
 
 ## Exploit Play Style
@@ -239,6 +309,82 @@ clear-cut timber directly (bypassing the sawmill) for a quick energy boost,
 but at 1/3 the lumber market value. A "Waste-to-Energy" upgrade ($2000)
 captures some emissions but still produces toxic ash that contaminates soil.
 The "Burn It All" achievement unlocks at 200 days of continuous incineration.
+
+### 12. Illegal Dumping Service
+
+A shadow business ($300) that accepts toxic waste from other regions for
+disposal fees ($80/sim-day per contract). The waste is dumped directly into
+the soil + water, bypassing all environmental regulations. Each dumping
+contract permanently raises soil contamination by 5% + water contamination
+by 3% (these flags never decay). The player can take up to 5 simultaneous
+contracts. A "Midnight Run" upgrade ($800) doubles the contract capacity +
+eliminates the 5% chance of getting caught (fine = 3× monthly revenue). The
+"Dirty Money" achievement unlocks at $25,000 in dumping revenue. This is
+the exploit-path's fastest cash generator but the most permanently damaging
+— the contamination never recovers, making the land unusable for any eco
+play later.
+
+### 13. Monoculture Plantation
+
+Replace the diverse forest with a single-species tree plantation (e.g. eucalyptus
+or palm oil). Costs $500 to establish + generates $60/sim-day in commodity
+revenue (wood pulp / palm oil). The plantation DOUBLES the tree's leaf
+production (monoculture trees are bred for yield) but HALVES biodiversity
+(a monoculture supports almost no wildlife) + increases pest outbreak
+severity by 3× (monocultures are pest magnets). A "Genetically Modified"
+upgrade ($1500) triples yield but makes the tree permanently dependent on
+chemical fertilizers (if fertilizer isn't applied every 5 days, the tree
+starts dying). The "Green Desert" achievement unlocks at 200 days of
+continuous plantation operation. The plantation is the exploit-path's
+perverse mirror of reforest — it plants trees, but for pure extraction,
+with devastating ecological trade-offs.
+
+### 14. Smuggling Ring
+
+An underground logistics network ($700) that bypasses import/export tariffs
+entirely. All international trade becomes tariff-free, + the player can
+smuggle contraband (endangered species parts, illegal timber, banned
+pesticides) at 3× the normal profit margin. Each smuggling run has a 10%
+chance of interception (fine = 5× the run's value + a temporary 50% tariff
+penalty on all trade for 10 days). A "Corrupt Official" upgrade ($2000)
+reduces the interception chance to 3% but requires a $50/sim-day bribe.
+The "Contraband King" achievement unlocks at $30,000 in smuggling revenue.
+The smuggling ring adds a risk/reward gambling layer to the trade system —
+the player can skirt the rules for massive profit, but one bad roll can
+wipe out weeks of gains.
+
+### 15. Coal Power Plant
+
+A heavy industrial facility ($2500) that burns coal for massive energy
+generation (20 kWh/day — 10× a solar panel). Excess energy can be sold to
+the grid for $40/sim-day. But the plant produces extreme carbon emissions
+(+1.5/day), sulfur dioxide (air quality -3%/day), and coal ash (soil
+contamination +1%/day, permanent). The plant requires a continuous coal
+supply — either imported (expensive) or mined from a mineral mine (creating
+a vertical supply chain: mine → power plant → grid). A "Clean Coal"
+research ($1000, requires Industrial Logging) reduces emissions by 30% but
+the name is greenwashing — it's still the dirtiest power source in the game.
+The "Dark Satanic Mills" achievement unlocks at $40,000 in coal energy
+revenue. The coal plant is the exploit-path's energy infrastructure —
+it powers the energy-hungry exploit facilities (strip mine, factory farm,
+plastic plant) at the cost of catastrophic environmental damage.
+
+### 16. Real Estate Speculation
+
+A financial mechanics system ($1000 entry) that lets the player buy + sell
+land parcels at fluctuating prices. Land prices are driven by a simulated
+market — they rise with development (more businesses = higher land value)
+and fall with environmental degradation (nobody wants to live in a wasteland).
+The player can "flip" parcels: buy low (in a degraded area), invest in
+minimal cleanup to raise the price, then sell high. Or buy forested land,
+clear-cut it for timber, then sell the "improved" (developed) land at a
+profit. A "Subprime Mortgage" upgrade ($2000) lets the player leverage
+their land holdings (borrow against equity), amplifying both gains and
+losses. A market crash event (5% chance per 30 days) can wipe out 50% of
+land value overnight. The "Flip This House" achievement unlocks at $50,000
+in speculation profit. This adds a Wall Street layer to the exploit path —
+the player can profit from environmental destruction without directly
+causing it, just by trading the land that others destroy.
 
 ---
 
@@ -391,6 +537,103 @@ meter that rises with consistent payment + drops if the player's actions
 conflict with the companion's values (the Logger loses loyalty from reforest;
 the Activist loses loyalty from clear-cut). At 0 loyalty, the companion quits.
 At 100 loyalty, the companion offers a unique quest with a permanent reward.
+
+### 9. Weather Control System
+
+A late-game technology ($3000, requires Solar Efficiency + Battery Technology
+research) that lets the player actively influence the weather instead of just
+enduring it. Three modes:
+- **Rain Dance:** Forces rain for 5 days (boosts water availability + tree
+  growth, but increases flood risk by 20%).
+- **Sun Dial:** Forces sunny weather for 5 days (boosts photosynthesis by 30%,
+  but increases drought risk by 15%).
+- **Frost Shield:** Prevents frost events for 10 days (protects the tree from
+  cold damage, but costs 10 kWh/day to maintain).
+
+Each weather manipulation costs $100 + has a cooldown of 15 days. Overuse
+triggers a "climate instability" penalty — after 3 manipulations within 30
+days, there's a 25% chance of a severe weather event (supercell storm, polar
+vortex, heat dome) that the player can't prevent. The "Rainmaker" achievement
+unlocks after 20 successful weather manipulations. Available to all play
+styles — the eco-player uses it to protect their forest; the exploit-player
+uses it to prevent frost from slowing clear-cutting.
+
+### 10. Time Capsule
+
+A one-time-per-save feature ($200) that lets the player bury a "time capsule"
+at any point in the game. The capsule records the current state (stewardship
+score, biodiversity, forest coverage, cash, day) + a short player-authored
+message. When the player prestiges (starts a new generation), the capsule is
+"unearthed" + provides a permanent bonus based on the recorded state:
+- If stewardship was 7+: +1 starting stewardship in the new generation.
+- If biodiversity was 80%+: +5% starting biodiversity.
+- If cash was >$5000: +$500 starting cash.
+- If forest coverage was 80%+: +10% starting forest coverage.
+
+The capsule's message is displayed as a "letter from your past self" at the
+start of the new generation, adding a narrative thread across prestige resets.
+Only one capsule can be active at a time — burying a new one replaces the old.
+The "Letter to the Future" achievement unlocks after opening a capsule in a
+3rd-generation run. This mechanic rewards long-term planning + gives the
+prestige system more emotional weight.
+
+### 11. Trade Route System
+
+A logistics network that connects the player's region to 3-5 foreign markets
+(a new World tab sub-panel). Each trade route generates passive income from
+the price differential between domestic + foreign markets, but requires:
+- An initial investment ($300 per route).
+- A caravan/ship (purchased once, $200).
+- Ongoing fuel/maintenance ($10/sim-day per route).
+
+Trade routes can be disrupted by:
+- Bandit attacks (10% chance per route per 10 days, lose 1 shipment's revenue).
+- Storms (weather-dependent, more severe with climate change).
+- Trade wars (policy events that close routes for 10 days).
+- Route decay (if maintenance isn't paid, the route closes after 5 days).
+
+A "Trade Fleet" upgrade ($1000) automates all routes + eliminates the bandit
+risk. A "Silk Road" achievement unlocks at $20,000 in trade route revenue.
+Available to all play styles — the eco-player uses routes to sell eco-tourism
+souvenirs + honey; the exploit-player uses routes to export lumber + minerals.
+
+### 12. Player-Created Custom Events
+
+A creative tool that lets the player define their own milestone events using
+a simple trigger/action system. Triggers can be:
+- "When biodiversity reaches 80%" → display a custom celebration message.
+- "When cash drops below $100" → auto-pause the simulation.
+- "When stewardship hits 10" → trigger a fireworks animation.
+- "When the tree dies" → auto-save a memorial screenshot.
+
+Actions can be: display a message, play a sound, pause/resume the sim, trigger
+an animation, or change the UI theme. Custom events are saved with the game
+state + can be shared via export/import (a JSON string). The "Event Planner"
+achievement unlocks after creating 5 custom events. This adds a sandbox/
+creative layer — the player can roleplay their own story beats, set personal
+challenges, or create speedrun checkpoints. It also gives the community a
+way to share challenge runs (e.g. "try this save with these custom events").
+
+### 13. Genealogy Family Tree
+
+A visual family tree on the Progression tab that tracks the player's lineage
+across prestige resets. Each generation is a node on the tree, showing:
+- The generation number + duration (sim-days survived).
+- The ending achieved (if any).
+- The stewardship score at the end.
+- A portrait (procedurally generated from the generation's key stats —
+  color-coded by stewardship tier, with icons for major achievements).
+- The player's chosen name for the generation (optional, via a text input
+  at prestige time).
+
+The tree grows vertically (scrollable) + horizontally (if the player
+branches by saving a copy before prestiging). Hovering over a node shows
+a tooltip with the full stats. Clicking a node loads a read-only snapshot
+of that generation's final state (so the player can revisit their past
+runs). The "Dynasty" achievement unlocks at 10 generations. The family
+tree gives the prestige system a tangible, visual legacy — the player can
+see their entire playthrough history at a glance, with each generation's
+choices reflected in the tree's shape.
 
 ---
 
