@@ -90,5 +90,16 @@ export const playerStateSchema = z.object({
    *  saves + backfilled to 0 by the migration for pre-W46 saves, so no
    *  schema-version bump is required. */
   lastBillAt: z.number().int().nonnegative().default(0),
+  /** W71 (Phase 1A): well-being sub-indicator in [0, 1]. Drops from
+   *  exploitative actions (sweatshop ownership, illegal dumping, factory
+   *  farming). Rises from rest + eco actions. Drives the max shift length:
+   *  12h at wellBeing > 0.5, 8h at 0.3-0.5, 6h below 0.3. Defaults to 1
+   *  (full well-being at start). */
+  wellBeing: z.number().min(0).max(1).default(1),
+  /** W71 (Phase 1A): guilt sub-indicator in [0, 1]. Rises from cutting the
+   *  old-growth tree, sweatshop ownership, illegal dumping. Permanently
+   *  reduces the stewardship score by `guilt × 1` (clamped). Defaults to 0
+   *  (no guilt at start). */
+  guilt: z.number().min(0).max(1).default(0),
 });
 export type PlayerState = z.infer<typeof playerStateSchema>;

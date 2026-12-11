@@ -399,6 +399,10 @@ export function applyPrestigeReset(
       },
       generationHistory: newHistory,
     },
+    // W71 (Phase 1A): forestry license resets on prestige (new generation,
+    // new legal status). Factions + echoes are preserved via eventState
+    // (which is preserved verbatim above).
+    forestryLicense: false,
   };
 
   const event: SimulationEvent = {

@@ -963,7 +963,8 @@ const clearCutHandler: ActionListener<ClearCutAction> = (state, action) => {
   }
 
   // Check for fine (no forestry license).
-  const hasLicense = (state as GameState & { forestryLicense?: boolean }).forestryLicense ?? false;
+  // W71: formalized field — no longer an ad-hoc cast.
+  const hasLicense = state.forestryLicense ?? false;
   let fineAmount = 0n;
   let caught = false;
   if (!hasLicense) {
@@ -1045,8 +1046,8 @@ const buyForestryLicenseHandler: ActionListener<BuyForestryLicenseAction> = (sta
     next = { ...next, player: { ...next.player, personalCash: newBalance } };
   }
 
-  // Mark the license as purchased. Store it on the eventState (persists in save).
-  (next as GameState & { forestryLicense?: boolean }).forestryLicense = true;
+  // W71: formalized field — no longer an ad-hoc cast.
+  next = { ...next, forestryLicense: true };
 
   const events: SimulationEvent[] = [
     {

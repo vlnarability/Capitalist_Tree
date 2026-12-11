@@ -174,6 +174,9 @@ export function initializeState(config: GameConfig): GameState {
       // action. Starts at 0 — the player is rested. PersonalSystem decays it
       // each tick (rest).
       laborExhaustion: 0,
+      // W71 (Phase 1A): well-being + guilt sub-indicators.
+      wellBeing: 1,
+      guilt: 0,
       // W46 (inert-expenses fix): seed `livingExpenses` with the real default
       // amounts (not '0'). Pre-W46 all five categories were seeded to '0' —
       // `getExpenseAmount` masked this at billing time by falling back to the
@@ -321,6 +324,9 @@ export function initializeState(config: GameConfig): GameState {
         oceanHealth: 1,
         wetlandCoverage: 0,
         nutrientRunoff: 0,
+        // W71 (Phase 1A): aquatic biodiversity + environmental awareness.
+        aquaticBiodiversity: 0.8,
+        environmentalAwareness: 0,
       },
       weather: {
         condition: PROVISIONAL_WEATHER_INITIAL_CONDITION,
@@ -544,7 +550,12 @@ export function initializeState(config: GameConfig): GameState {
       environment: {
         lastSoilHealthBand: 0,
       },
+      // W71 (Phase 1A): factions + echoes default to empty records.
+      factions: {},
+      echoes: {},
     },
+    // W71 (Phase 1A): forestry license — false at start.
+    forestryLicense: false,
   };
 
   // Sanity: PROVISIONAL_DAYS_PER_YEAR is referenced here only to ensure the

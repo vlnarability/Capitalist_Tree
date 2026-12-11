@@ -576,6 +576,29 @@ export const eventStateSchema = z.object({
       lastSoilHealthBand: z.number().int().min(0).max(2).default(0),
     })
     .default({ lastSoilHealthBand: 0 }),
+  /**
+   * W71 (Phase 1A): NPC faction influence levels. Each faction's influence
+   * is in [0, 1]. The Industrial Lobby rises when the player goes eco
+   * (backlash); the Conservationist Guild rises when the player goes
+   * exploit (counter-movement). Factions trigger events when their
+   * influence crosses thresholds (e.g. Industrial Lobby at 70% → zoning
+   * reform). Defaults to 0 (no faction activity at start).
+   */
+  factions: z
+    .record(z.string(), z.number().min(0).max(1))
+    .default({}),
+  /**
+   * W71 (Phase 1A): Persistent echoes from previous generations. Each
+   * echo is a named effect that carries over from the previous
+   * generation's final state. Examples: 'haunted-forest' (from heavy
+   * clear-cutting), 'blessed-soil' (from reaching the Great Restoration),
+   * 'cursed-stump' (from killing the old-growth tree). The echo system
+   * reads the previous generation's state at prestige time + populates
+   * this record. Defaults to {} (no echoes on a fresh save).
+   */
+  echoes: z
+    .record(z.string(), z.unknown())
+    .default({}),
 });
 export type EventState = z.infer<typeof eventStateSchema>;
 
