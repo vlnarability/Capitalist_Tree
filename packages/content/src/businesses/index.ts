@@ -28,6 +28,7 @@ import { MANUFACTURING_BUSINESSES } from './manufacturing.js';
 import { DISTRIBUTION_BUSINESSES } from './distribution.js';
 import { RETAIL_BUSINESSES } from './retail.js';
 import { APPLICATION_BUSINESSES } from './application.js';
+import { ECO_BUSINESSES } from './eco.js';
 
 export {
   WATER_EXTRACTION_PLANT,
@@ -46,6 +47,18 @@ export { MANUFACTURING_BUSINESSES } from './manufacturing.js';
 export { DISTRIBUTION_BUSINESSES } from './distribution.js';
 export { RETAIL_BUSINESSES } from './retail.js';
 export { APPLICATION_BUSINESSES } from './application.js';
+// W71 (Phase 2A): eco businesses — restorative enterprises.
+export {
+  SEED_BANK,
+  WETLAND_RESTORATION,
+  POLLINATOR_SANCTUARY,
+  ECO_TOURISM_LODGE,
+  RIPARIAN_BUFFER,
+  BIOCHAR_FACILITY,
+  BEEKEEPING_APIARY,
+  PERMACULTURE_FOOD_FOREST,
+  ECO_BUSINESSES,
+} from './eco.js';
 
 /**
  * All known business types, flat across supply chain levels. Add new business
@@ -59,6 +72,7 @@ export const BUSINESS_TYPES: readonly BusinessTypeDefinition[] = [
   ...DISTRIBUTION_BUSINESSES,
   ...RETAIL_BUSINESSES,
   ...APPLICATION_BUSINESSES,
+  ...ECO_BUSINESSES,
 ];
 
 /**

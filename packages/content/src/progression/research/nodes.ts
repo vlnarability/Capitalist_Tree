@@ -389,6 +389,102 @@ export const FORESTRY_RESEARCH: readonly ResearchNodeDefinition[] = [
   SUSTAINABLE_FORESTRY,
 ];
 
+// ---------------------------------------------------------------------------
+// W71 (Phase 2B): Eco research — advanced ecological technologies.
+// ---------------------------------------------------------------------------
+
+export const MYCORRHIZAL_NETWORK: ResearchNodeDefinition = {
+  id: 'research:mycorrhizal-network',
+  name: 'Mycorrhizal Network',
+  description:
+    'Inoculates the tree\'s root system with beneficial fungi, creating ' +
+    'an underground network that shares nutrients between trees. Boosts ' +
+    'growth rate by 20% + provides drought resistance (50% less water ' +
+    'loss during drought events).',
+  category: 'environment',
+  prerequisites: ['research:soil-restoration'],
+  cost: '20',
+  effects: {
+    description: '+20% tree growth rate, +50% drought resistance.',
+    multiplier: 0.2,
+  },
+};
+
+export const COMPOSTING_RESEARCH: ResearchNodeDefinition = {
+  id: 'research:composting',
+  name: 'Composting',
+  description:
+    'Enables the Biochar Facility to convert organic waste into ' +
+    'nutrient-rich compost. Each composting cycle produces 5 compost ' +
+    'units that boost soil health by 3% each. Reduces the player\'s ' +
+    'food expenses by 20%.',
+  category: 'environment',
+  prerequisites: [],
+  cost: '14',
+  effects: {
+    description: 'Unlocks Biochar Facility composting + -20% food expenses.',
+    multiplier: 0.1,
+  },
+};
+
+export const TREE_CENSUS: ResearchNodeDefinition = {
+  id: 'research:tree-census',
+  name: 'Tree Census & Biodiversity Survey',
+  description:
+    'Enables periodic biodiversity surveys that discover rare species ' +
+    'with permanent bonuses: rare lichen (+5% photosynthesis), rare bird ' +
+    '(-20% pest severity), rare fungus (+5% soil health).',
+  category: 'environment',
+  prerequisites: ['research:biodiversity-enhancement'],
+  cost: '18',
+  effects: {
+    description: 'Unlocks biodiversity surveys + rare species discovery.',
+    multiplier: 0.1,
+  },
+};
+
+export const FOREST_SCHOOL: ResearchNodeDefinition = {
+  id: 'research:forest-school',
+  name: 'Forest School',
+  description:
+    'Enables the Forest School educational program that raises ' +
+    'environmental awareness. Each program cycle (30 sim-days) ' +
+    'permanently raises awareness by 5% (caps at 50%). Reduces ' +
+    'pollution event severity by awareness × 50%.',
+  category: 'environment',
+  prerequisites: ['research:biodiversity-enhancement'],
+  cost: '16',
+  effects: {
+    description: 'Unlocks Forest School + environmental awareness system.',
+    multiplier: 0.1,
+  },
+};
+
+export const GENETIC_RESERVOIR: ResearchNodeDefinition = {
+  id: 'research:genetic-reservoir',
+  name: 'Genetic Diversity Reservoir',
+  description:
+    'Enables the Genetic Diversity Reservoir facility that preserves ' +
+    'animal + fungal + microbial samples. Each stored sample provides ' +
+    'passive +0.1% biodiversity recovery + insurance against extinction ' +
+    'events (consumes 3 samples to restore 5% biodiversity).',
+  category: 'environment',
+  prerequisites: ['research:biodiversity-enhancement'],
+  cost: '22',
+  effects: {
+    description: 'Unlocks Genetic Reservoir + extinction insurance.',
+    multiplier: 0.1,
+  },
+};
+
+export const ECO_RESEARCH: readonly ResearchNodeDefinition[] = [
+  MYCORRHIZAL_NETWORK,
+  COMPOSTING_RESEARCH,
+  TREE_CENSUS,
+  FOREST_SCHOOL,
+  GENETIC_RESERVOIR,
+];
+
 /**
  * All known research nodes, flat across categories. Add new nodes to their
  * category array and the corresponding per-category list — this union stays in
@@ -401,4 +497,5 @@ export const RESEARCH_NODES: readonly ResearchNodeDefinition[] = [
   ...ENVIRONMENT_RESEARCH,
   ...ENERGY_RESEARCH,
   ...FORESTRY_RESEARCH,
+  ...ECO_RESEARCH,
 ];
