@@ -61,6 +61,12 @@ const ECO_RESEARCH_NODE_IDS = new Set([
   // W71: sustainable forestry is an eco-bridge research (reduces clear-cut
   // biodiversity impact by 50%), so it counts toward the eco-research bonus.
   'research:sustainable-forestry',
+  // W71 (Phase 2B): eco research nodes.
+  'research:mycorrhizal-network',
+  'research:composting',
+  'research:tree-census',
+  'research:forest-school',
+  'research:genetic-reservoir',
 ]);
 
 /** The sapling baseline forest coverage. */
