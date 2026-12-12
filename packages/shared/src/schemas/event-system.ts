@@ -311,6 +311,22 @@ export const regionStateSchema = z.object({
   vulnerabilities: z.array(z.string().min(1)).default([]),
   /** Population (labor market + tax base sizing — nonnegative). */
   population: z.number().int().nonnegative().default(0),
+  /**
+   * W71 (Phase 1B): Grid position (x, y) on the 3×3 world map. (0,0) is
+   * top-left, (2,2) is bottom-right. The player starts owning the center
+   * region (1,1). Defaults to (0,0) for backward compatibility with
+   * pre-W71 saves (which had no grid — the migration backfills positions
+   * for the existing regions).
+   */
+  gridX: z.number().int().min(0).max(2).default(0),
+  gridY: z.number().int().min(0).max(2).default(0),
+  /**
+   * W71 (Phase 1B): Whether the player owns this region. The player starts
+   * owning only the home region (center of the grid). Adjacent regions can
+   * be purchased for $500 each. Defaults to false — the migration sets the
+   * home region to true.
+   */
+  ownedByPlayer: z.boolean().default(false),
 });
 export type RegionState = z.infer<typeof regionStateSchema>;
 

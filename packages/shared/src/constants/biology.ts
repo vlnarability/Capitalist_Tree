@@ -474,6 +474,18 @@ export const PROVISIONAL_CLEAR_CUT_FINE_MULTIPLIER: number = 2.0;
 // license eliminates the fine risk for all future clear-cuts.
 export const PROVISIONAL_FORESTRY_LICENSE_COST_MINOR: bigint = 50000n;
 
+// W71 (Phase 1B): cost to purchase an adjacent region on the 3×3 world map.
+// $500 (50000 minor). Tuned so it's affordable after the first few harvests
+// but meaningful enough that owning all 9 regions is a multi-thousand-dollar
+// commitment ($4000 total for the 8 non-home regions).
+export const PROVISIONAL_REGION_PURCHASE_COST_MINOR: bigint = 50000n;
+
+// W71 (Phase 1B): pollution drift rate between adjacent regions. Each tick,
+// 50% of a region's air pollution drifts to each orthogonal neighbor. This
+// means a heavily-polluted exploit region degrades adjacent eco regions,
+// creating cross-region tension.
+export const PROVISIONAL_CROSS_REGION_POLLUTION_DRIFT: number = 0.5;
+
 // PROVISIONAL (W59 / GDD §5.6 — wear recovery).
 //
 // Pre-W59, `tree.wear` was strictly monotonic — it NEVER decayed. Ambient
