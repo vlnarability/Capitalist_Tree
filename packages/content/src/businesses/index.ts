@@ -29,6 +29,7 @@ import { DISTRIBUTION_BUSINESSES } from './distribution.js';
 import { RETAIL_BUSINESSES } from './retail.js';
 import { APPLICATION_BUSINESSES } from './application.js';
 import { ECO_BUSINESSES } from './eco.js';
+import { EXPLOIT_BUSINESSES } from './exploit.js';
 
 export {
   WATER_EXTRACTION_PLANT,
@@ -59,6 +60,18 @@ export {
   PERMACULTURE_FOOD_FOREST,
   ECO_BUSINESSES,
 } from './eco.js';
+// W71 (Phase 3A): exploit businesses — extraction enterprises.
+export {
+  OVERFISHING_FLEET,
+  HUNTING_LODGE,
+  MINING_OPERATION,
+  OIL_DERRICK,
+  FACTORY_FARM,
+  PLASTIC_PLANT,
+  COAL_POWER_PLANT,
+  REAL_ESTATE_DEVELOPMENT,
+  EXPLOIT_BUSINESSES,
+} from './exploit.js';
 
 /**
  * All known business types, flat across supply chain levels. Add new business
@@ -73,6 +86,7 @@ export const BUSINESS_TYPES: readonly BusinessTypeDefinition[] = [
   ...RETAIL_BUSINESSES,
   ...APPLICATION_BUSINESSES,
   ...ECO_BUSINESSES,
+  ...EXPLOIT_BUSINESSES,
 ];
 
 /**
