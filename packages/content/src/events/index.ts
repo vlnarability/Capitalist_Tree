@@ -19,6 +19,7 @@
  */
 import type { EventDefinition } from '@capitalist-tree/shared';
 import { EVENT_DEFINITIONS } from './event-types.js';
+import { ALL_NEW_EVENTS, SEASONAL_EVENTS, MARKET_EVENTS } from './seasonal.js';
 
 export {
   DROUGHT,
@@ -46,14 +47,37 @@ export {
   EVENT_DEFINITIONS,
 } from './event-types.js';
 
+// W71 (Phase 4A): seasonal + market events.
+export {
+  BLOOM_FESTIVAL,
+  LATE_FROST,
+  TOURIST_SEASON,
+  HEAT_WAVE_SUMMER,
+  HARVEST_PREMIUM,
+  WILDFIRE_RISK,
+  WINTER_DORMANCY,
+  WINTER_MARKET,
+  LUMBER_BOOM,
+  FERTILIZER_SHORTAGE,
+  CARBON_TAX_HIKE,
+  GREEN_SUBSIDY,
+  TRADE_WAR,
+  SEASONAL_EVENTS,
+  MARKET_EVENTS,
+  ALL_NEW_EVENTS,
+} from './seasonal.js';
+
 /**
  * Look up an event definition by id. Returns the definition or `undefined` if
  * unknown. The `schedule-event` / `trigger-event` action handlers (P10b) use
  * this to resolve `eventTypeId`; an unknown id raises
  * `UnknownEventDefinitionError` (P10b).
+ *
+ * W71 (Phase 4A): searches both the original EVENT_DEFINITIONS + the new
+ * seasonal/market events from seasonal.js.
  */
 export function getEventDefinitionById(
   eventTypeId: string,
 ): EventDefinition | undefined {
-  return EVENT_DEFINITIONS.find((e) => e.id === eventTypeId);
+  return [...EVENT_DEFINITIONS, ...ALL_NEW_EVENTS].find((e) => e.id === eventTypeId);
 }
