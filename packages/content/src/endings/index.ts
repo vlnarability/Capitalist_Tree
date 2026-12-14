@@ -25,7 +25,14 @@ export type EndingId =
   | 'last-tree'
   | 'natural-balance'
   | 'industrial-empire'
-  | 'generational-legacy';
+  | 'generational-legacy'
+  // W71 (Phase 9): narrative endings triggered by specific events.
+  | 'fugitive'
+  | 'convicted'
+  | 'last-minute-redemption'
+  | 'tragic-end'
+  | 'balanced-path'
+  | 'dynastic-curse';
 
 /** The tone of an ending — drives the modal's colour + framing. */
 export type EndingTone =
@@ -34,7 +41,13 @@ export type EndingTone =
   | 'desolation'
   | 'balance'
   | 'industry'
-  | 'legacy';
+  | 'legacy'
+  // W71 (Phase 9): narrative ending tones.
+  | 'fugitive'
+  | 'justice'
+  | 'redemption'
+  | 'tragedy'
+  | 'curse';
 
 export interface EndingContent {
   /** The ending id (matches `ObjectiveId` in simulation). */
@@ -49,7 +62,7 @@ export interface EndingContent {
   readonly tone: EndingTone;
 }
 
-/** The stable ordered list of ending ids (GDD §12). */
+/** The stable ordered list of ending ids (GDD §12 + W71 narrative endings). */
 export const ENDING_IDS: readonly EndingId[] = [
   'wealthiest-being',
   'great-restoration',
@@ -57,6 +70,13 @@ export const ENDING_IDS: readonly EndingId[] = [
   'natural-balance',
   'industrial-empire',
   'generational-legacy',
+  // W71 (Phase 9): narrative endings.
+  'fugitive',
+  'convicted',
+  'last-minute-redemption',
+  'tragic-end',
+  'balanced-path',
+  'dynastic-curse',
 ];
 
 const ENDINGS: Readonly<Record<EndingId, EndingContent>> = {
@@ -111,6 +131,55 @@ const ENDINGS: Readonly<Record<EndingId, EndingContent>> = {
     epilogue:
       'The first tree is a memory, but its lineage stretches across three generations of careful succession. Each reset carried forward what mattered — the traits, the lessons, the standing of the forest. You have planted something that will outlive any single life.',
     tone: 'legacy',
+  },
+  // W71 (Phase 9): narrative endings.
+  'fugitive': {
+    id: 'fugitive',
+    title: 'Fugitive',
+    objective: 'Flee from the Reckoning. Keep the cash, lose the land.',
+    epilogue:
+      'You grab the cash and run. The sirens fade behind you. The forest is gone. The tree is dead. But you\'re rich. You\'ll lay low. You\'ll be fine. Probably.',
+    tone: 'fugitive',
+  },
+  'convicted': {
+    id: 'convicted',
+    title: 'Convicted',
+    objective: 'Face Justice from the Reckoning. Lose 90% of cash.',
+    epilogue:
+      'The gavel falls. The fine is devastating. But you keep your freedom. The land is forfeit. The tree is gone. Perhaps the next generation will do better.',
+    tone: 'justice',
+  },
+  'last-minute-redemption': {
+    id: 'last-minute-redemption',
+    title: 'Last-Minute Redemption',
+    objective: 'Raise biodiversity + forest + soil above 30% in 30 days from the Reckoning.',
+    epilogue:
+      'Against all odds, the land responds. A single shoot breaks through the scorched earth. Then another. The river clears. A bird returns. You didn\'t save everything. But you saved enough. And that\'s more than anyone thought possible.',
+    tone: 'redemption',
+  },
+  'tragic-end': {
+    id: 'tragic-end',
+    title: 'Tragic End',
+    objective: 'Fail the Redemptive Pivot. The tree dies.',
+    epilogue:
+      'The 30 days pass. The land does not respond. The tree breathes its last. You sit in the silence of what was once a forest, surrounded by stumps and ash. You tried. It wasn\'t enough.',
+    tone: 'tragedy',
+  },
+  'balanced-path': {
+    id: 'balanced-path',
+    title: 'The Balanced Path',
+    objective: 'Keep stewardship between 4 and 6 for 100 days with mixed eco + exploit assets.',
+    epilogue:
+      'The land you leave is a working landscape — neither wild nor ruined. The tree still stands. The mill still turns. The solar panels hum beside the lumber yard. It\'s not perfect, but it endures. And sometimes, that\'s enough.',
+    tone: 'balance',
+  },
+  'dynastic-curse': {
+    id: 'dynastic-curse',
+    title: 'The Dynastic Curse',
+    objective: 'Three consecutive exploit-heavy generations. The land forces the final destruction.',
+    epilogue:
+      'Three generations of extraction. The land remembers. Your grandfather cleared the forest. Your father poisoned the river. And you... you will finish what they started. There is nothing left to save. Only the final cut remains.',
+    tone: 'curse',
   },
 };
 

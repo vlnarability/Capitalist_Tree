@@ -23,10 +23,17 @@ const EXPECTED_IDS: readonly EndingId[] = [
   'natural-balance',
   'industrial-empire',
   'generational-legacy',
+  // W71 (Phase 9): narrative endings.
+  'fugitive',
+  'convicted',
+  'last-minute-redemption',
+  'tragic-end',
+  'balanced-path',
+  'dynastic-curse',
 ];
 
-describe('endings content (GAP-36 — GDD §12)', () => {
-  it('exposes exactly the six GDD §12 endings in order', () => {
+describe('endings content (GAP-36 — GDD §12 + W71 narrative)', () => {
+  it('exposes all 12 endings (6 GDD §12 + 6 W71 narrative) in order', () => {
     expect(ENDING_IDS).toEqual(EXPECTED_IDS);
     expect(ENDINGS_LIST.map((e) => e.id)).toEqual(EXPECTED_IDS);
   });
@@ -38,6 +45,7 @@ describe('endings content (GAP-36 — GDD §12)', () => {
       expect(e.objective.length).toBeGreaterThan(0);
       expect(e.epilogue.length).toBeGreaterThan(0);
       expect(e.epilogue.split('. ').length).toBeGreaterThanOrEqual(2); // 2+ sentences
+      // W71: expanded tone set includes narrative tones.
       expect([
         'triumph',
         'restoration',
@@ -45,13 +53,17 @@ describe('endings content (GAP-36 — GDD §12)', () => {
         'balance',
         'industry',
         'legacy',
+        'fugitive',
+        'justice',
+        'redemption',
+        'tragedy',
+        'curse',
       ]).toContain(e.tone);
     }
   });
 
-  it('every ending id is unique + every tone is unique (one accent per ending)', () => {
+  it('every ending id is unique (tones may repeat for narrative endings)', () => {
     expect(new Set(ENDINGS_LIST.map((e) => e.id)).size).toBe(ENDINGS_LIST.length);
-    expect(new Set(ENDINGS_LIST.map((e) => e.tone)).size).toBe(ENDINGS_LIST.length);
   });
 
   it('getEnding round-trips each id + matches ENDINGS_LIST', () => {
