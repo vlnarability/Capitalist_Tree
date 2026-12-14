@@ -23,22 +23,17 @@ afterEach(() => {
   cleanup();
 });
 
-describe('WelcomePanel (GAP-33)', () => {
+describe('WelcomePanel (GAP-33 + W71 interactive onboarding)', () => {
   it('renders the modal when not yet dismissed', () => {
     const { getByTestId } = render(<WelcomePanel />);
     expect(getByTestId('welcome-panel')).toBeInTheDocument();
-    expect(getByTestId('welcome-panel-title').textContent).toBe(
-      'Welcome to The Capitalist Tree',
-    );
-    // Five core-loop tips rendered.
-    for (let i = 0; i < 5; i++) {
-      expect(getByTestId(`welcome-panel-tip-${i}`)).toBeInTheDocument();
-    }
+    // W71: step 1 title is shown.
+    expect(getByTestId('welcome-panel-title').textContent).toContain('Step 1: Harvest');
   });
 
-  it('Get Started dismisses the modal + persists to localStorage', () => {
+  it('Skip Tutorial dismisses the modal + persists to localStorage', () => {
     const { getByTestId, queryByTestId } = render(<WelcomePanel />);
-    fireEvent.click(getByTestId('welcome-panel-start'));
+    fireEvent.click(getByTestId('welcome-panel-skip'));
     expect(queryByTestId('welcome-panel')).toBeNull();
     expect(localStorage.getItem(WELCOME_KEY)).toBe('1');
   });
@@ -52,6 +47,22 @@ describe('WelcomePanel (GAP-33)', () => {
   it('Escape dismisses the modal + persists', () => {
     const { queryByTestId } = render(<WelcomePanel />);
     fireEvent.keyDown(window, { key: 'Escape' });
+    expect(queryByTestId('welcome-panel')).toBeNull();
+    expect(localStorage.getItem(WELCOME_KEY)).toBe('1');
+  });
+
+  it('Next button advances through 3 steps then dismisses', () => {
+    const { getByTestId, queryByTestId } = render(<WelcomePanel />);
+    // Step 1
+    expect(getByTestId('welcome-panel-title').textContent).toContain('Step 1: Harvest');
+    fireEvent.click(getByTestId('welcome-panel-next'));
+    // Step 2
+    expect(getByTestId('welcome-panel-title').textContent).toContain('Step 2: Restore');
+    fireEvent.click(getByTestId('welcome-panel-next'));
+    // Step 3
+    expect(getByTestId('welcome-panel-title').textContent).toContain('Step 3: Exploit');
+    fireEvent.click(getByTestId('welcome-panel-next'));
+    // Dismissed
     expect(queryByTestId('welcome-panel')).toBeNull();
     expect(localStorage.getItem(WELCOME_KEY)).toBe('1');
   });

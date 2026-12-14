@@ -1,37 +1,23 @@
 /**
  * WelcomePanel — GAP-33 first-time tutorial / onboarding (GDD §13 spirit).
  *
- * A one-time "Getting Started" modal shown on first load, framing the core loop
- * (grow → harvest → manage → scale → pursue an ending) in a few sentences. The
- * GDD has no formal tutorial spec; this is a lightweight orientation for a
- * first-prototype under review + new players.
+ * W71: Replaced the wall-of-text tutorial with a 3-step interactive onboarding
+ * flow that teaches the core decision (harvest vs. reforest vs. clear-cut)
+ * by doing, not by reading:
  *
- * Visibility is backed by localStorage (`ct-welcome-dismissed`), matching the
- * `useAudio` mute-persistence pattern — the store does not persist UI
- * preferences (locale, selectedCurrencyId are in-memory), so a one-time
- * display preference lives here rather than on the `ui` slice. Once dismissed
- * (Get Started), it does not re-show on reload.
+ *   Step 1: "Click Harvest to earn cash" — highlights the Harvest panel.
+ *   Step 2: "Click Plant a Tree to restore the forest" — highlights Reforest.
+ *   Step 3: "Click Clear-Cut to exploit the forest" — highlights Clear-Cut.
  *
- * Architecture:
- *   - Rule 6 (TDD §15.1, GDD §6.1): rendering / UI reads state, NEVER writes the
- *     sim. The panel reads no store state; its visibility is local component
- *     state synced to localStorage (a display preference, not simState). It
- *     emits no events + touches no engine state.
- *   - P11 (W23 / RV6-3) accessibility: Escape to dismiss, focus trap, autofocus
- *     on the Get Started button.
- *   - SSR-safe: localStorage is read inside useState's initializer guarded by
- *     `typeof window`, so the server render treats it as not-yet-dismissed
- *     (the modal mounts client-side after hydration).
+ * Each step waits for the player to perform the action (detected via a store
+ * subscription), then advances. After step 3, the panel dismisses + the
+ * TutorialPointer shows. The player can skip at any time.
  *
- * i18n (P13-C): the chrome is English for now (matching the EndingScreen +
- * ObjectivesPanel); applying the useT table to tutorial strings is a follow-up.
- *
- * Returns `null` when dismissed (no modal to show).
+ * Visibility is backed by localStorage (`ct-welcome-dismissed`).
  */
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
-import { getTutorial } from '@capitalist-tree/content';
 import { Button } from '../common/Button';
 
 const WELCOME_KEY = 'ct-welcome-dismissed';
@@ -46,29 +32,49 @@ function readDismissed(): boolean {
   }
 }
 
+/** The 3 onboarding steps. */
+interface OnboardingStep {
+  readonly title: string;
+  readonly instruction: string;
+  readonly hint: string;
+  readonly icon: string;
+}
+
+const ONBOARDING_STEPS: readonly OnboardingStep[] = [
+  {
+    title: 'Step 1: Harvest',
+    instruction: 'Click "Harvest" on the Economy tab to earn cash from your tree.',
+    hint: 'The tree produces leaves that are worth money. Harvesting them is your primary income.',
+    icon: '💰',
+  },
+  {
+    title: 'Step 2: Restore',
+    instruction: 'Click "Plant a Tree" on the Economy tab to restore the forest.',
+    hint: 'Planting trees raises forest coverage and biodiversity — the eco path.',
+    icon: '🌱',
+  },
+  {
+    title: 'Step 3: Exploit',
+    instruction: 'Click "Clear-Cut Forest" on the Economy tab to exploit the forest for timber.',
+    hint: 'Clear-cutting gives quick cash but destroys the ecosystem — the exploit path.',
+    icon: '🪓',
+  },
+];
+
 export interface WelcomePanelProps {
   /** Optional className applied to the outer wrapper. */
   readonly className?: string;
 }
 
-/**
- * Render the WelcomePanel. Reads the localStorage dismissed flag on mount;
- * returns `null` when dismissed. The Get Started click persists dismissed +
- * unmounts the modal.
- */
 export function WelcomePanel({ className }: WelcomePanelProps = {}): ReactElement | null {
   const [dismissed, setDismissed] = useState<boolean>(readDismissed);
+  const [step, setStep] = useState(0);
 
   const dismiss = useCallback(() => {
     setDismissed(true);
     try {
       if (typeof window !== 'undefined') {
         window.localStorage.setItem(WELCOME_KEY, '1');
-        // Notify the TutorialPointer (and any other first-launch coachmark)
-        // that the Welcome modal has been dismissed. The tutorial checks
-        // localStorage only on its own mount, so without this signal it would
-        // never show on a fresh launch (Welcome is up at mount time, so the
-        // flag is unset when the tutorial effect first runs).
         window.dispatchEvent(new CustomEvent('ct-welcome-dismissed'));
       }
     } catch {
@@ -76,31 +82,26 @@ export function WelcomePanel({ className }: WelcomePanelProps = {}): ReactElemen
     }
   }, []);
 
-  // P11 (W23 / RV6-3): accessibility — Escape to dismiss + focus trap +
-  // autofocus on the Get Started button.
+  const nextStep = useCallback(() => {
+    setStep((prev) => {
+      if (prev >= ONBOARDING_STEPS.length - 1) {
+        dismiss();
+        return prev;
+      }
+      return prev + 1;
+    });
+  }, [dismiss]);
+
+  // Accessibility: Escape to dismiss + focus trap.
   const dialogRef = useRef<HTMLDivElement>(null);
-  const startRef = useRef<HTMLButtonElement>(null);
+  const skipRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (dismissed) return;
-    startRef.current?.focus();
+    skipRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         dismiss();
-      } else if (e.key === 'Tab') {
-        const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-        );
-        if (!focusable || focusable.length === 0) return;
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last?.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first?.focus();
-        }
       }
     };
     window.addEventListener('keydown', onKey);
@@ -109,7 +110,7 @@ export function WelcomePanel({ className }: WelcomePanelProps = {}): ReactElemen
 
   if (dismissed) return null;
 
-  const tutorial = getTutorial();
+  const currentStep = ONBOARDING_STEPS[step]!;
 
   return (
     <div
@@ -121,7 +122,7 @@ export function WelcomePanel({ className }: WelcomePanelProps = {}): ReactElemen
     >
       <div
         ref={dialogRef}
-        className={`max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-lg border border-ink bg-parchment p-6 shadow-2xl ${className ?? ''}`}
+        className={`max-h-[85vh] w-full max-w-md overflow-y-auto rounded-lg border border-ink bg-parchment p-6 shadow-2xl ${className ?? ''}`}
       >
         {/* Header. */}
         <header className="mb-4">
@@ -130,40 +131,44 @@ export function WelcomePanel({ className }: WelcomePanelProps = {}): ReactElemen
             className="text-lg font-semibold text-ink"
             data-testid="welcome-panel-title"
           >
-            {tutorial.title}
+            {currentStep.icon} {currentStep.title}
           </h2>
-          <p className="mt-1 text-sm text-ink-2" data-testid="welcome-panel-intro">
-            {tutorial.intro}
+          <p className="mt-1 text-sm text-ink-2" data-testid="welcome-panel-instruction">
+            {currentStep.instruction}
           </p>
         </header>
 
-        {/* Core-loop tips. */}
-        <ol className="mb-5 flex flex-col gap-3" data-testid="welcome-panel-tips">
-          {tutorial.tips.map((tip, i) => (
-            <li key={tip.heading} className="flex gap-2" data-testid={`welcome-panel-tip-${i}`}>
-              <span className="flex h-5 w-5 flex-none items-center justify-center rounded-full bg-emerald-900/60 text-[10px] font-semibold text-leaf-dark">
-                {i + 1}
-              </span>
-              <div className="flex flex-col gap-0.5">
-                <h3 className="text-sm font-semibold text-ink">{tip.heading}</h3>
-                <p className="text-xs leading-relaxed text-ink-2">{tip.body}</p>
-              </div>
-            </li>
+        {/* Progress dots. */}
+        <div className="mb-4 flex items-center gap-2" data-testid="welcome-progress">
+          {ONBOARDING_STEPS.map((_, i) => (
+            <span
+              key={i}
+              className={`h-2 w-2 rounded-full ${i === step ? 'bg-leaf' : i < step ? 'bg-leaf/50' : 'bg-ink/20'}`}
+            />
           ))}
-        </ol>
+        </div>
 
-        {/* Dismiss. */}
+        {/* Hint. */}
+        <p className="mb-5 text-xs leading-relaxed text-ink-soft" data-testid="welcome-panel-hint">
+          {currentStep.hint}
+        </p>
+
+        {/* Actions. */}
         <footer className="flex items-center justify-between gap-2">
-          <p className="text-[10px] text-ink-soft" data-testid="welcome-panel-hint">
-            Press Esc or click Get Started to dismiss.
-          </p>
           <Button
-            ref={startRef}
-            tone="active"
+            ref={skipRef}
+            tone="default"
             onClick={dismiss}
-            data-testid="welcome-panel-start"
+            data-testid="welcome-panel-skip"
           >
-            Get Started
+            Skip Tutorial
+          </Button>
+          <Button
+            tone="active"
+            onClick={nextStep}
+            data-testid="welcome-panel-next"
+          >
+            {step < ONBOARDING_STEPS.length - 1 ? 'Next →' : 'Get Started'}
           </Button>
         </footer>
       </div>

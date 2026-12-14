@@ -439,6 +439,22 @@ export function TreeView({
       <div aria-live="polite" className="sr-only" data-testid="canvas-live-region">
         Tree condition: {conditionLabel}.
       </div>
+      {/* W71: Visual feedback overlay — a semi-transparent color wash over
+          the canvas that reflects the tree's stress level. Healthy = no
+          overlay, Stressed = amber tint, Critical = red tint, Dead = grey.
+          This gives the player at-a-glance visual feedback on tree health
+          without needing to read the condition label. */}
+      <div
+        className="pointer-events-none absolute inset-0 transition-opacity duration-500"
+        style={{
+          backgroundColor:
+            !tree.alive ? 'rgba(100, 100, 100, 0.3)' :
+            tree.foliageCondition < 0.3 ? 'rgba(200, 30, 30, 0.2)' :
+            tree.foliageCondition < 0.6 ? 'rgba(200, 150, 30, 0.1)' :
+            'transparent',
+        }}
+        data-testid="tree-stress-overlay"
+      />
     </>
   );
 }
