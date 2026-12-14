@@ -40,3 +40,11 @@ export * from './credits/index.js';
 export * from './endings/index.js';
 export * from './explanations/index.js';
 export * from './tutorial/index.js';
+// W71 (Phase 8): gap-closer content (chronicle templates, echo definitions).
+export * from './gap-closers/index.js';
+// W71 (Phase 4B): NPC definitions.
+export * from './npcs/index.js';
+// W71 (Phase 4C): New Game+ mode definitions.
+export * from './newgame-plus/index.js';
+// W71 (Phase 1C): achievement definitions (avoid duplicate export with progression).
+export { ACHIEVEMENTS as CONTENT_ACHIEVEMENTS, getAchievementById as getContentAchievementById, type AchievementCategory as ContentAchievementCategory, type AchievementDefinition as ContentAchievementDefinition } from './achievements/index.js';

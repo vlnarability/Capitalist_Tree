@@ -124,6 +124,9 @@ import {
 import {
   PROVISIONAL_SIMULATION_STEP_SECONDS,
 } from '@capitalist-tree/shared';
+import { scheduleSeasonalEvents } from '../events/seasonal-scheduler.js';
+import { evaluateNarrativeEndings } from '../progression/narrative-endings.js';
+import { processEventsForChronicle } from './chronicle.js';
 
 export const eventSystem: System = {
   id: 'EventSystem',
@@ -169,6 +172,13 @@ export const eventSystem: System = {
     const schedulerResult = processScheduledEvents(next, ctx.now);
     next = schedulerResult.state;
     events.push(...schedulerResult.events);
+
+    // 3b. W71 (Phase 4A wiring): schedule seasonal events at season boundaries.
+    //     Checks if the season has changed since the last tick + schedules a
+    //     random eligible seasonal event for the new season.
+    const seasonalResult = scheduleSeasonalEvents(next, ctx.now);
+    next = seasonalResult.state;
+    events.push(...seasonalResult.events);
 
     // 4. evolveRegions (every tick) — drift regional indicators.
     const evolveResult = evolveRegions(next, ctx.stepSeconds);
@@ -260,6 +270,52 @@ export const eventSystem: System = {
         eventState: {
           ...next.eventState,
           objectives: updated,
+        },
+      };
+    }
+
+    // 12. W71 (Phase 9 wiring): evaluate narrative endings (Fugitive,
+    //     Convicted, Last-Minute Redemption, Tragic End, Balanced Path,
+    //     Dynastic Curse). These are separate from the 6 GDD objectives.
+    const narrativeEndings = evaluateNarrativeEndings(next);
+    for (const endingId of narrativeEndings) {
+      if (!next.eventState.objectives.completed.includes(endingId)) {
+        events.push({
+          type: 'notification',
+          at: ctx.now,
+          payload: {
+            severity: 'critical',
+            code: 'narrative-ending-achieved',
+            message: `Narrative ending: ${endingId}`,
+          },
+        });
+        next = {
+          ...next,
+          eventState: {
+            ...next.eventState,
+            objectives: {
+              ...next.eventState.objectives,
+              completed: [...next.eventState.objectives.completed, endingId],
+            },
+          },
+        };
+      }
+    }
+
+    // 13. W71 (Phase 8 wiring): generate Living World Chronicle entries
+    //     from this tick's events. The entries are stored on the echoes
+    //     record under a 'chronicle' key (an array of strings).
+    const chronicleEntries = processEventsForChronicle(events, next);
+    if (chronicleEntries.length > 0) {
+      const existingChronicle = (next.eventState.echoes['chronicle'] as string[] | undefined) ?? [];
+      next = {
+        ...next,
+        eventState: {
+          ...next.eventState,
+          echoes: {
+            ...next.eventState.echoes,
+            chronicle: [...existingChronicle, ...chronicleEntries],
+          },
         },
       };
     }
