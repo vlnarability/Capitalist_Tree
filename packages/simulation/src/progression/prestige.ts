@@ -65,6 +65,7 @@ import { findSpeciesById } from '@capitalist-tree/content';
 import { SECONDS_PER_DAY } from '../systems/time-system.js';
 import { initializeState, DEFAULT_GAME_CONFIG } from '../initial-state.js';
 import { inheritTraits } from './genetics.js';
+import { evaluateEchoes } from '../systems/auxiliary.js';
 
 /** The genetics slice of ProgressionState (activeTraits + availableTraits + originalLineageId). */
 type GeneticsState = ProgressionState['genetics'];
@@ -350,7 +351,7 @@ export function applyPrestigeReset(
   });
 
   // --- Build the next state ---
-  const next: GameState = {
+  let next: GameState = {
     // PRESERVED verbatim: metadata, clock (no rewind), history, rngState
     // (zero root draws — R-P9-1), rngStreams (weather sequence stays
     // deterministic), scheduler, eventState (the EventSystem's scheduler +
@@ -406,6 +407,21 @@ export function applyPrestigeReset(
     // new legal status). Factions + echoes are preserved via eventState
     // (which is preserved verbatim above).
     forestryLicense: false,
+  };
+
+  // W71 (Phase 8): Apply Echo System — evaluate the previous generation's
+  // final state and populate the new state's echoes with cross-generation
+  // effects.
+  const echoEffects = evaluateEchoes(state);
+  next = {
+    ...next,
+    eventState: {
+      ...next.eventState,
+      echoes: {
+        ...next.eventState.echoes,
+        ...echoEffects,
+      },
+    },
   };
 
   const event: SimulationEvent = {

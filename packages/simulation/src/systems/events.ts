@@ -123,10 +123,20 @@ import {
 } from '../events/index.js';
 import {
   PROVISIONAL_SIMULATION_STEP_SECONDS,
+  PROVISIONAL_EVENT_CHECK_INTERVAL_TICKS,
 } from '@capitalist-tree/shared';
 import { scheduleSeasonalEvents } from '../events/seasonal-scheduler.js';
 import { evaluateNarrativeEndings } from '../progression/narrative-endings.js';
 import { processEventsForChronicle } from './chronicle.js';
+import {
+  evolveWellBeingAndGuilt,
+  evolveAquaticBiodiversity,
+  evolveEnvironmentalAwareness,
+  evolveFactions,
+  checkAchievements,
+  driftCrossRegionPollution,
+  processNpcVisits,
+} from './auxiliary.js';
 
 export const eventSystem: System = {
   id: 'EventSystem',
@@ -216,6 +226,46 @@ export const eventSystem: System = {
     const aggregateResult = aggregateGlobalIndicators(next);
     next = aggregateResult.state;
     events.push(...aggregateResult.events);
+
+    // 8a. W71: Cross-region pollution drift — 50% of air pollution drifts
+    //     to orthogonal neighbors each tick. Throttled to run every
+    //     PROVISIONAL_EVENT_CHECK_INTERVAL_TICKS to avoid perf issues.
+    if (currentTick % PROVISIONAL_EVENT_CHECK_INTERVAL_TICKS === 0) {
+      const driftResult = driftCrossRegionPollution(next);
+      next = driftResult.state;
+      events.push(...driftResult.events);
+    }
+
+    // 8b. W71: Evolve wellBeing + guilt based on eco/exploit businesses.
+    const wellBeingResult = evolveWellBeingAndGuilt(next, ctx.stepSeconds);
+    next = wellBeingResult.state;
+    events.push(...wellBeingResult.events);
+
+    // 8c. W71: Evolve aquaticBiodiversity based on overfishing/wetlands.
+    const aquaticResult = evolveAquaticBiodiversity(next, ctx.stepSeconds);
+    next = aquaticResult.state;
+    events.push(...aquaticResult.events);
+
+    // 8d. W71: Evolve environmentalAwareness (Forest School research).
+    const awarenessResult = evolveEnvironmentalAwareness(next, ctx.stepSeconds);
+    next = awarenessResult.state;
+    events.push(...awarenessResult.events);
+
+    // 8e. W71: Evolve faction influence (Industrial Lobby / Conservationist Guild).
+    //     Throttled to run every PROVISIONAL_EVENT_CHECK_INTERVAL_TICKS.
+    if (currentTick % PROVISIONAL_EVENT_CHECK_INTERVAL_TICKS === 0) {
+      const factionResult = evolveFactions(next, ctx.stepSeconds);
+      next = factionResult.state;
+      events.push(...factionResult.events);
+    }
+
+    // 8f. W71: Process NPC visits (Inspector, Broker, Conservationist on cadence).
+    //     Throttled to run every PROVISIONAL_EVENT_CHECK_INTERVAL_TICKS.
+    if (currentTick % PROVISIONAL_EVENT_CHECK_INTERVAL_TICKS === 0) {
+      const npcResult = processNpcVisits(next, ctx.now);
+      next = npcResult.state;
+      events.push(...npcResult.events);
+    }
 
     // 9. updateGovernmentPolicy (self-throttled by
     //    PROVISIONAL_GOVERNMENT_POLICY_INTERVAL_DAYS).
@@ -319,6 +369,12 @@ export const eventSystem: System = {
         },
       };
     }
+
+    // 14. W71: Achievement check engine — evaluate achievement conditions
+    //     each tick, unlock newly-achieved ones, award Legacy Points.
+    const achResult = checkAchievements(next);
+    next = achResult.state;
+    events.push(...achResult.events);
 
     return { state: next, events };
   },

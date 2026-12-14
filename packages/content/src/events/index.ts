@@ -23,6 +23,7 @@ import { ALL_NEW_EVENTS, SEASONAL_EVENTS, MARKET_EVENTS } from './seasonal.js';
 import { ECO_GAP_CLOSER_EVENTS } from './eco-gap-closers.js';
 import { EXPLOIT_GAP_CLOSER_EVENTS } from './exploit-gap-closers.js';
 
+
 export {
   DROUGHT,
   HEAT_WAVE,
@@ -68,6 +69,9 @@ export {
   MARKET_EVENTS,
   ALL_NEW_EVENTS,
 } from './seasonal.js';
+// W71: gap-closer event arrays.
+export { ECO_GAP_CLOSER_EVENTS } from './eco-gap-closers.js';
+export { EXPLOIT_GAP_CLOSER_EVENTS } from './exploit-gap-closers.js';
 
 /**
  * Look up an event definition by id. Returns the definition or `undefined` if
