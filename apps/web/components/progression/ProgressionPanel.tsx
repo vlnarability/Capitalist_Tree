@@ -51,6 +51,8 @@ export function ProgressionPanel({ className }: ProgressionPanelProps = {}): Rea
   const generation = progression.prestige.currentGeneration;
   const nowTick = simState.clock.elapsedSeconds;
   const personalCash = simState.player.personalCash;
+  // W71: chronicle entries from eventState.echoes['chronicle'].
+  const chronicleEntries = (simState.eventState.echoes['chronicle'] as string[] | undefined) ?? [];
 
   // Research node state lookup (which nodes are unlocked).
   const nodeState = new Map(progression.research.nodes.map((n) => [n.id, n]));
@@ -251,6 +253,31 @@ export function ProgressionPanel({ className }: ProgressionPanelProps = {}): Rea
             Record
           </Button>
         </div>
+      </div>
+
+      {/* W71: Living World Chronicle — narrative entries generated from
+          simulation events. Stored on eventState.echoes['chronicle']. */}
+      <div className="mt-4 border-t border-ink/60 pt-3">
+        <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-ink-soft">
+          Chronicle
+        </h3>
+        <p className="mb-2 text-xs text-ink-soft">
+          The living story of your forest, written one event at a time.
+        </p>
+        {chronicleEntries.length > 0 ? (
+          <ul className="flex max-h-64 flex-col gap-1.5 overflow-y-auto rounded border border-ink/60 bg-parchment-3/40 p-2">
+            {chronicleEntries.map((entry, idx) => (
+              <li key={idx} className="text-xs leading-relaxed text-ink-2">
+                <span className="mr-1 text-ink-soft">◆</span>
+                {entry}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-ink-soft italic">
+            No chronicle entries yet. Play to write your forest's story.
+          </p>
+        )}
       </div>
     </section>
   );
