@@ -20,6 +20,8 @@
 import type { EventDefinition } from '@capitalist-tree/shared';
 import { EVENT_DEFINITIONS } from './event-types.js';
 import { ALL_NEW_EVENTS, SEASONAL_EVENTS, MARKET_EVENTS } from './seasonal.js';
+import { ECO_GAP_CLOSER_EVENTS } from './eco-gap-closers.js';
+import { EXPLOIT_GAP_CLOSER_EVENTS } from './exploit-gap-closers.js';
 
 export {
   DROUGHT,
@@ -79,5 +81,10 @@ export {
 export function getEventDefinitionById(
   eventTypeId: string,
 ): EventDefinition | undefined {
-  return [...EVENT_DEFINITIONS, ...ALL_NEW_EVENTS].find((e) => e.id === eventTypeId);
+  return [
+    ...EVENT_DEFINITIONS,
+    ...ALL_NEW_EVENTS,
+    ...ECO_GAP_CLOSER_EVENTS,
+    ...EXPLOIT_GAP_CLOSER_EVENTS,
+  ].find((e) => e.id === eventTypeId);
 }
