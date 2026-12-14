@@ -290,11 +290,22 @@ interface EligibleCandidate {
  * Collect every (definition, region) pair whose `triggerConditions` all pass.
  * Pure + read-only.
  */
+// W71: the event pool for random rolling is the original EVENT_DEFINITIONS
+// only. Seasonal events are scheduled by the seasonal scheduler (step 3b),
+// market events are scheduled by the market event system (future), and
+// gap-closer events are triggered by specific conditions (future).
+// Adding seasonal/market/gap-closer events to the random pool causes them
+// to fire on every eligible region simultaneously, which is catastrophic
+// (e.g. a wildfire applies -10% forest to ALL 9 regions at once).
+const ALL_EVENT_POOL: readonly import('@capitalist-tree/shared').EventDefinition[] = [
+  ...EVENT_DEFINITIONS,
+];
+
 export function collectEligibleEvents(state: GameState): EligibleCandidate[] {
   const regions = state.eventState.global.regions;
   if (regions.length === 0) return [];
   const candidates: EligibleCandidate[] = [];
-  for (const def of EVENT_DEFINITIONS) {
+  for (const def of ALL_EVENT_POOL) {
     for (const region of regions) {
       const allPass = def.triggerConditions.every((c) => evaluateCondition(c, region, state));
       if (allPass) {
