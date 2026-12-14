@@ -47,6 +47,12 @@ const TONE_ACCENT: Readonly<Record<EndingTone, string>> = {
   balance: 'text-sky-800 border-sky-700/60',
   industry: 'text-ink border-indigo-700/60',
   legacy: 'text-teal-800 border-cyan-700/60',
+  // W71 (Phase 9): narrative ending tones.
+  fugitive: 'text-accent-2 border-rose-900/60',
+  justice: 'text-ink-2 border-slate-700/60',
+  redemption: 'text-leaf border-emerald-600/60',
+  tragedy: 'text-accent border-red-900/60',
+  curse: 'text-purple-800 border-purple-900/60',
 };
 
 export interface EndingScreenProps {

@@ -142,3 +142,49 @@ headlessly.
 
 See the repository for license terms. Source documents (`docs/GDD.txt`,
 `docs/TDD.txt`) are the authoritative design sources.
+
+---
+
+## Content Roadmap (W71)
+
+The game has been expanded with a content roadmap spanning eco, exploit, and
+universal play styles. See `FUTURE.md` for the full 63-idea roadmap + fun
+ratings, and `IMPLEMENTATION-PLAN.md` for the 12-phase implementation plan.
+
+### What's been implemented (Phases 1-9)
+
+**Foundation:**
+- 7 new state fields (wellBeing, guilt, aquaticBiodiversity, environmentalAwareness, factions, echoes, forestryLicense)
+- 3×3 world map with 9 regions + region purchase ($500) + RegionMap UI
+- 11 achievement definitions + Legacy Points meta-progression
+
+**Eco content (16 businesses + 10 research nodes):**
+- 8 eco businesses: Seed Bank, Wetland, Pollinator, Eco-Tourism, Riparian Buffer, Biochar, Apiary, Permaculture
+- 5 eco research: Mycorrhizal Network, Composting, Tree Census, Forest School, Genetic Reservoir
+- 5 existing eco research: Carbon Capture, Soil Restoration, Biodiversity Enhancement, Solar Efficiency, Battery Technology
+
+**Exploit content (8 businesses + 3 forestry equipment + 2 research):**
+- 8 exploit businesses: Overfishing, Hunting, Mining, Oil, Factory Farm, Plastic, Coal, Real Estate
+- 3 forestry equipment: Chainsaw, Mechanical Harvester, Industrial Forwarder
+- 2 forestry research: Industrial Logging, Sustainable Forestry
+- Clear-cut action + forestry license + lumber market + sawmill
+
+**Universal systems:**
+- 13 seasonal + market events (Bloom Festival, Late Frost, Tourist Season, etc.)
+- 4 dynamic NPCs (Environmental Inspector, Timber Broker, Conservationist, Poacher)
+- 7 New Game+ modes (Normal, Hardcore, Speed Run, Eco/Exploit/Balanced Challenge, Chaos)
+
+**Gap-closers (18 ideas for 10/10 fun):**
+- 6 eco threat events (Invasive Species, Climate Tipping Points, Political Backlash, Collapse Cascade)
+- 3 exploit events (The Reckoning, Rival Sabotage, Rival Pollution Drift)
+- 7 new narrative endings (Fugitive, Convicted, Last-Minute Redemption, Tragic End, Balanced Path, Dynastic Curse + Industrial Empire)
+- 12 Living World Chronicle templates (auto-generated narrative)
+- 7 Echo System definitions (cross-generation effects)
+
+### Play styles
+
+| Style | Focus | Key Ending |
+|-------|-------|------------|
+| **Eco** | Restoration, biodiversity, stewardship | Great Restoration (bio + forest + resilience > 80%) |
+| **Exploit** | Extraction, supply chains, destruction | Last Tree Standing (bio + forest < 20%) or Industrial Empire |
+| **Freeplay** | Mixed, pivot between strategies | Balanced Path (stewardship 4-6 for 100 days) |
