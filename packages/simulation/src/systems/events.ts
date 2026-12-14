@@ -133,9 +133,9 @@ import {
   evolveAquaticBiodiversity,
   evolveEnvironmentalAwareness,
   evolveFactions,
-  checkAchievements,
   driftCrossRegionPollution,
   processNpcVisits,
+  checkModeLossConditions,
 } from './auxiliary.js';
 
 export const eventSystem: System = {
@@ -352,6 +352,12 @@ export const eventSystem: System = {
       }
     }
 
+    // 12b. W71 (Phase 4C): New Game+ mode loss-condition checks (time limit,
+    //      one-life). Idempotent — fires once per run via sentinel ids.
+    const modeLossResult = checkModeLossConditions(next);
+    next = modeLossResult.state;
+    events.push(...modeLossResult.events);
+
     // 13. W71 (Phase 8 wiring): generate Living World Chronicle entries
     //     from this tick's events. The entries are stored on the echoes
     //     record under a 'chronicle' key (an array of strings).
@@ -370,11 +376,10 @@ export const eventSystem: System = {
       };
     }
 
-    // 14. W71: Achievement check engine — evaluate achievement conditions
-    //     each tick, unlock newly-achieved ones, award Legacy Points.
-    const achResult = checkAchievements(next);
-    next = achResult.state;
-    events.push(...achResult.events);
+    // Achievement evaluation is handled by the ProgressionSystem (slot #11)
+    // via its own `checkAchievements` helper in progression/achievements.ts,
+    // which uses the proper `progression.achievements.tracked` record. The
+    // EventSystem does NOT duplicate this work.
 
     return { state: next, events };
   },

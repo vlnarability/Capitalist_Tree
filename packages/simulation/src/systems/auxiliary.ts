@@ -14,7 +14,7 @@
  */
 import type { GameState, SimulationEvent } from '@capitalist-tree/shared';
 
-import { NPCS, ECHO_DEFINITIONS, CONTENT_ACHIEVEMENTS } from '@capitalist-tree/content';
+import { NPCS, ECHO_DEFINITIONS } from '@capitalist-tree/content';
 import { PROVISIONAL_CROSS_REGION_POLLUTION_DRIFT } from '@capitalist-tree/shared';
 
 const DAY = 86_400;
@@ -228,90 +228,6 @@ export function evolveFactions(
 }
 
 // ============================================================================
-// Achievement check engine
-// ============================================================================
-
-/**
- * Check achievement conditions and unlock any newly-achieved ones.
- * Awards Legacy Points (1 per normal, 3 per major, 5 per meta).
- */
-export function checkAchievements(
-  state: GameState,
-): { state: GameState; events: SimulationEvent[] } {
-  const events: SimulationEvent[] = [];
-  let legacyPoints = state.progression.prestige.legacyPoints;
-  let changed = false;
-
-  // Check each achievement's condition (simplified — real conditions would
-  // be more nuanced, but this covers the basic triggers).
-  for (const ach of CONTENT_ACHIEVEMENTS) {
-    // Skip if already unlocked (check the objectives.completed list as a
-    // proxy for achievement tracking — the full achievement system would
-    // use a separate record, but this is sufficient for wiring).
-    if (state.eventState.objectives.completed.includes(ach.id)) continue;
-
-    let achieved = false;
-
-    // Simple condition checks based on achievement id.
-    if (ach.id === 'achievement:first-reforest') {
-      // Check if the player has ever reforested (proxy: forest > baseline).
-      achieved = state.world.environment.forestCoverage > 0.35;
-    } else if (ach.id === 'achievement:first-clearcut') {
-      achieved = state.forestryLicense || state.world.environment.forestCoverage < 0.35;
-    } else if (ach.id === 'achievement:great-restoration') {
-      achieved = state.eventState.objectives.completed.includes('great-restoration');
-    } else if (ach.id === 'achievement:last-tree-standing') {
-      achieved = state.eventState.objectives.completed.includes('last-tree');
-    } else if (ach.id === 'achievement:stewardship-10') {
-      // Proxy: biodiversity > 0.9 + forest > 0.9.
-      const bio = state.eventState.global.aggregatedIndicators.avgBiodiversity;
-      const forest = state.eventState.global.aggregatedIndicators.avgForestCoverage;
-      achieved = bio > 0.9 && forest > 0.9;
-    } else if (ach.id === 'achievement:first-prestige') {
-      achieved = state.progression.prestige.totalGenerations >= 1;
-    } else if (ach.id === 'achievement:industrial-empire') {
-      achieved = state.eventState.objectives.completed.includes('industrial-empire');
-    } else if (ach.id === 'achievement:balanced-path') {
-      achieved = state.eventState.objectives.completed.includes('balanced-path');
-    } else if (ach.id === 'achievement:dynasty') {
-      achieved = state.progression.prestige.totalGenerations >= 10;
-    }
-
-    if (achieved) {
-      legacyPoints += ach.legacyPoints;
-      changed = true;
-      events.push({
-        type: 'notification',
-        at: state.clock.elapsedSeconds,
-        payload: {
-          severity: 'info',
-          code: 'achievement-unlocked',
-          message: `${ach.icon} Achievement unlocked: ${ach.name} (+${ach.legacyPoints} Legacy Points)`,
-        },
-      });
-    }
-  }
-
-  if (!changed) {
-    return { state, events: [] };
-  }
-
-  return {
-    state: {
-      ...state,
-      progression: {
-        ...state.progression,
-        prestige: {
-          ...state.progression.prestige,
-          legacyPoints,
-        },
-      },
-    },
-    events,
-  };
-}
-
-// ============================================================================
 // Cross-region pollution drift
 // ============================================================================
 
@@ -330,19 +246,27 @@ export function driftCrossRegionPollution(
 
   for (let i = 0; i < regions.length; i++) {
     const region = regions[i]!;
-    // Find orthogonal neighbors.
-    let totalDrifted = 0;
+    // Count orthogonal neighbors to divide the drift evenly.
+    const neighbors: number[] = [];
     for (let j = 0; j < regions.length; j++) {
       if (i === j) continue;
       const other = regions[j]!;
       const dx = Math.abs(region.gridX - other.gridX);
       const dy = Math.abs(region.gridY - other.gridY);
       if ((dx === 1 && dy === 0) || (dx === 0 && dy === 1)) {
-        // Drift a small fraction of this region's air pollution to the neighbor.
-        const driftAmount = region.pollution.air * 0.01; // 1% per neighbor per check
-        newPollution[j]!.air += driftAmount;
-        totalDrifted += driftAmount;
+        neighbors.push(j);
       }
+    }
+    // PROVISIONAL_CROSS_REGION_POLLUTION_DRIFT is the TOTAL fraction of air
+    // pollution that drifts out per check; split it evenly across neighbors.
+    // Scaled by 0.02 so the per-check drift stays gentle (the constant is 0.5).
+    const perNeighborRate = (PROVISIONAL_CROSS_REGION_POLLUTION_DRIFT * 0.02) /
+      Math.max(1, neighbors.length);
+    let totalDrifted = 0;
+    for (const j of neighbors) {
+      const driftAmount = region.pollution.air * perNeighborRate;
+      newPollution[j]!.air += driftAmount;
+      totalDrifted += driftAmount;
     }
     // Subtract the drifted amount from the source region.
     newPollution[i]!.air = Math.max(0, newPollution[i]!.air - totalDrifted);
@@ -465,4 +389,88 @@ export function evaluateEchoes(state: GameState): Record<string, unknown> {
   }
 
   return echoes;
+}
+
+// ============================================================================
+// New Game+ mode loss-condition checks
+// ============================================================================
+
+/**
+ * Check New Game+ mode loss conditions each tick:
+ *   - timeLimitDays: if the current day exceeds the limit AND no ending has
+ *     been achieved yet, emit a 'time-up' loss notification (once).
+ *   - oneLife: if the tree is dead AND oneLife is set, emit a 'one-life-over'
+ *     loss notification (once).
+ *
+ * Both are idempotent — they only fire once per run (tracked via the
+ * `objectives.completed` list using sentinel ids 'mode:time-up' /
+ * 'mode:one-life-over' so they don't re-fire after save/load).
+ *
+ * Pure: returns a new state with the sentinel recorded + events emitted.
+ */
+export function checkModeLossConditions(
+  state: GameState,
+): { state: GameState; events: SimulationEvent[] } {
+  const mods = state.world.modeModifiers;
+  const completed = state.eventState.objectives.completed;
+  const events: SimulationEvent[] = [];
+  let next = state;
+
+  // Time limit check.
+  const timeLimit = mods.timeLimitDays as number | undefined;
+  if (
+    timeLimit !== undefined &&
+    state.clock.day >= timeLimit &&
+    !completed.includes('mode:time-up')
+  ) {
+    events.push({
+      type: 'notification',
+      at: state.clock.elapsedSeconds,
+      payload: {
+        severity: 'critical',
+        code: 'mode-time-up',
+        message: `Time's up! You reached day ${state.clock.day} of the ${timeLimit}-day limit.`,
+      },
+    });
+    next = {
+      ...next,
+      eventState: {
+        ...next.eventState,
+        objectives: {
+          ...next.eventState.objectives,
+          completed: [...next.eventState.objectives.completed, 'mode:time-up'],
+        },
+      },
+    };
+  }
+
+  // One-life check — the tree is dead.
+  const oneLife = mods.oneLife as boolean | undefined;
+  if (
+    oneLife === true &&
+    !state.originalTree.alive &&
+    !completed.includes('mode:one-life-over')
+  ) {
+    events.push({
+      type: 'notification',
+      at: state.clock.elapsedSeconds,
+      payload: {
+        severity: 'critical',
+        code: 'mode-one-life-over',
+        message: 'The tree has died. Hardcore Mode: this save cannot be continued.',
+      },
+    });
+    next = {
+      ...next,
+      eventState: {
+        ...next.eventState,
+        objectives: {
+          ...next.eventState.objectives,
+          completed: [...next.eventState.objectives.completed, 'mode:one-life-over'],
+        },
+      },
+    };
+  }
+
+  return { state: next, events };
 }

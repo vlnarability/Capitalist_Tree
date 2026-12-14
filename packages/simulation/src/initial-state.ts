@@ -40,7 +40,7 @@ import {
   PROVISIONAL_PERSONAL_EXPENSE_HEALTHCARE_MINOR,
   PROVISIONAL_PERSONAL_EXPENSE_TRANSPORTATION_MINOR,
 } from '@capitalist-tree/shared';
-import { findSpeciesById, findClimateById, ALL_MARKETS } from '@capitalist-tree/content';
+import { findSpeciesById, findClimateById, ALL_MARKETS, getNewGamePlusMode } from '@capitalist-tree/content';
 import { seasonFromDay, SECONDS_PER_DAY } from './systems/time-system.js';
 import { Rng } from './rng.js';
 
@@ -56,6 +56,8 @@ export const DEFAULT_GAME_CONFIG: GameConfig = {
   // GAP-17 (DR-11) Phase 4: default sea-level (no highland modifier).
   elevationM: 0,
   currencyId: PROVISIONAL_DEFAULT_CURRENCY_ID,
+  // W71 (Phase 4C): default to Normal mode (no modifiers).
+  gameMode: 'ngp:normal',
 };
 
 /**
@@ -95,6 +97,29 @@ export function initializeState(config: GameConfig): GameState {
     );
   }
   const initialBio = species.initial;
+
+  // W71 (Phase 4C): resolve the New Game+ mode. Falls back to 'ngp:normal'
+  // if the id is unknown (graceful degradation rather than throwing — a
+  // stale save with a removed mode id should still load). The mode's
+  // `modifications` drive starting-condition overrides + runtime multipliers.
+  const mode = getNewGamePlusMode(config.gameMode) ?? getNewGamePlusMode('ngp:normal')!;
+  const mods = mode.modifications;
+  // Starting cash: the mode override (string minor units) takes precedence
+  // over config.startingPersonalCash when present.
+  const startingPersonalCash = mods.startingCash ?? config.startingPersonalCash;
+  // Starting biodiversity / forest / soil overrides (clamped to [0, 1]).
+  const startingBiodiversity =
+    mods.startingBiodiversity !== undefined
+      ? Math.max(0, Math.min(1, mods.startingBiodiversity))
+      : 0.8;
+  const startingForestCoverage =
+    mods.startingForestCoverage !== undefined
+      ? Math.max(0, Math.min(1, mods.startingForestCoverage))
+      : 0.3;
+  const startingSoilHealth =
+    mods.startingSoilHealth !== undefined
+      ? Math.max(0, Math.min(1, mods.startingSoilHealth))
+      : 1;
 
   // GAP-17 (DR-11) Phase 3: validate + resolve the selected climate zone. The
   // WeatherSystem reads `state.world.climateId` to pick the per-zone transition
@@ -160,7 +185,7 @@ export function initializeState(config: GameConfig): GameState {
       paused: false,
     },
     player: {
-      personalCash: config.startingPersonalCash,
+      personalCash: startingPersonalCash,
       assets: '0',
       liabilities: '0',
       health: 1,
@@ -267,7 +292,7 @@ export function initializeState(config: GameConfig): GameState {
           aerosols: 0, // net-neutral at start
         },
         soil: {
-          health: 1,
+          health: startingSoilHealth,
           organicMatter: PROVISIONAL_RESOURCE_INITIAL_ORGANIC_MATTER,
           contamination: 0,
           nutrients: { ...PROVISIONAL_RESOURCE_INITIAL_SOIL_NUTRIENTS },
@@ -283,10 +308,10 @@ export function initializeState(config: GameConfig): GameState {
           contamination: 0,
         },
         biodiversity: {
-          index: 0.8,
+          index: startingBiodiversity,
           speciesPopulations: [],
         },
-        forestCoverage: 0.3,
+        forestCoverage: startingForestCoverage,
         ecosystemResilience: 0.8,
         // PROVISIONAL: 18°C temperate-region average for the starting plot.
         // The global average (~14°C) would leave a spring oak sapling
@@ -342,16 +367,22 @@ export function initializeState(config: GameConfig): GameState {
       // GAP-17 (DR-11) Phase 4: highland elevation (m) — WeatherSystem applies
       // the lapse rate when > 0.
       elevationM: config.elevationM,
+      // W71 (Phase 4C): the active New Game+ mode + its resolved modifiers.
+      // Engine systems read `modeModifiers` for runtime tuning (event
+      // frequency, market volatility, time limit, one-life, stewardship
+      // bounds). Stored on state so systems don't need a content lookup.
+      gameMode: mode.id,
+      modeModifiers: mods as Record<string, unknown>,
     },
     economy: {
-      monetarySupply: config.startingPersonalCash,
+      monetarySupply: startingPersonalCash,
       inflationRate: PROVISIONAL_INITIAL_INFLATION_RATE,
       // P3b: starts at 1.0 (all markets priced at base). The EconomySystem
       // recomputes this each tick from the basket of market prices.
       inflationIndex: 1.0,
       interestRate: PROVISIONAL_INITIAL_INTEREST_RATE,
       monetaryAuthority: {
-        monetarySupply: config.startingPersonalCash,
+        monetarySupply: startingPersonalCash,
         interestRate: PROVISIONAL_INITIAL_INTEREST_RATE,
         inflationTarget: 0.02,
       },
@@ -372,7 +403,7 @@ export function initializeState(config: GameConfig): GameState {
           id: PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_ID,
           type: 'player',
           label: PROVISIONAL_ECONOMY_PLAYER_ACCOUNT_LABEL,
-          balance: config.startingPersonalCash,
+          balance: startingPersonalCash,
         },
         {
           id: PROVISIONAL_ECONOMY_EXTERNAL_ACCOUNT_ID,
@@ -405,7 +436,7 @@ export function initializeState(config: GameConfig): GameState {
       // the conservation invariant treats the starting cash as `initialSupply`,
       // NOT as `totalIssued` (the player's starting money is pre-existing, not
       // authority-issued).
-      initialSupply: config.startingPersonalCash,
+      initialSupply: startingPersonalCash,
     },
     // P8a (v10): businesses starts empty — the BusinessSystem + purchase-business
     // action handler land in P8b. When a business entry IS instantiated (P8b's
