@@ -19,7 +19,7 @@ import type { EventDefinition } from '@capitalist-tree/shared';
 const DAYS_PER_SEASON = 30;
 const SECONDS_PER_SEASON = DAYS_PER_SEASON * SECONDS_PER_DAY;
 
-/** Track the last season we scheduled events for (persisted on eventState). */
+/** Track the last season we scheduled events for (stored on echoes for persistence). */
 const SEASONAL_SCHEDULER_KEY = 'lastSeasonalScheduleDay';
 
 /**
@@ -29,7 +29,7 @@ const SEASONAL_SCHEDULER_KEY = 'lastSeasonalScheduleDay';
  */
 function getSeasonChange(state: GameState): number | null {
   const currentDay = state.clock.day;
-  const lastScheduled = (state.eventState as GameState['eventState'] & Record<string, unknown>)[SEASONAL_SCHEDULER_KEY] as number | undefined;
+  const lastScheduled = state.eventState.echoes[SEASONAL_SCHEDULER_KEY] as number | undefined;
   const currentSeason = Math.floor(currentDay / DAYS_PER_SEASON) % 4;
   const lastSeason = lastScheduled !== undefined ? Math.floor(lastScheduled / DAYS_PER_SEASON) % 4 : -1;
   if (currentSeason === lastSeason) return null;
@@ -73,8 +73,11 @@ export function scheduleSeasonalEvents(
         ...state,
         eventState: {
           ...state.eventState,
-          [SEASONAL_SCHEDULER_KEY]: state.clock.day,
-        } as GameState['eventState'],
+          echoes: {
+            ...state.eventState.echoes,
+            [SEASONAL_SCHEDULER_KEY]: state.clock.day,
+          },
+        },
       },
       events: [],
     };
@@ -127,8 +130,11 @@ export function scheduleSeasonalEvents(
           ...state.eventState.scheduler,
           scheduled: [...state.eventState.scheduler.scheduled, scheduledEvent],
         },
-        [SEASONAL_SCHEDULER_KEY]: state.clock.day,
-      } as GameState['eventState'],
+        echoes: {
+          ...state.eventState.echoes,
+          [SEASONAL_SCHEDULER_KEY]: state.clock.day,
+        },
+      },
     },
     events,
   };
