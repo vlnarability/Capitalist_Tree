@@ -383,7 +383,11 @@ export function rollRandomEvents(
   const subRng = createEventSubRng(state, currentTick);
   const degradation = globalDegradation(state);
   const multiplier = 1 + degradation * PROVISIONAL_EVENT_SEVERITY_SCALING;
-  const baseProb = PROVISIONAL_EVENT_BASE_PROBABILITY * multiplier;
+  // W71 (Phase 4C): the New Game+ mode's eventFrequencyMultiplier (e.g.
+  // Chaos Mode = 3×) scales the base probability. Defaults to 1 (normal).
+  const modeEventFreq =
+    (state.world.modeModifiers.eventFrequencyMultiplier as number | undefined) ?? 1;
+  const baseProb = PROVISIONAL_EVENT_BASE_PROBABILITY * multiplier * modeEventFreq;
 
   const now = currentTick * PROVISIONAL_SIMULATION_STEP_SECONDS;
   let next: GameState = state;

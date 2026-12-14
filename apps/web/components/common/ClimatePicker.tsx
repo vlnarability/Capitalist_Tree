@@ -41,6 +41,7 @@ import {
   findSpeciesByKoppenCode,
   applyHighlandModifier,
   HIGHLAND_LAPSE_RATE_C_PER_KM,
+  NEW_GAME_PLUS_MODES,
 } from '@capitalist-tree/content';
 import type { ClimateBaseline, TreeSpecies } from '@capitalist-tree/shared';
 import { DEFAULT_GAME_CONFIG, computeSpeciesClimateSuitability } from '@capitalist-tree/simulation';
@@ -96,6 +97,8 @@ export interface ClimatePickerSelection {
   readonly climateId: string;
   readonly speciesId: string;
   readonly elevationM: number;
+  /** W71 (Phase 4C): the selected New Game+ mode id. */
+  readonly gameMode: string;
 }
 
 export interface ClimatePickerProps {
@@ -227,6 +230,8 @@ export function ClimatePicker({ open, onClose, onSubmit }: ClimatePickerProps): 
   const [speciesId, setSpeciesId] = useState<string>(DEFAULT_GAME_CONFIG.speciesId);
   const [highlandEnabled, setHighlandEnabled] = useState<boolean>(false);
   const [elevationM, setElevationM] = useState<number>(0);
+  // W71 (Phase 4C): the selected New Game+ mode (default Normal).
+  const [gameMode, setGameMode] = useState<string>('ngp:normal');
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<HTMLButtonElement>(null);
@@ -296,8 +301,8 @@ export function ClimatePicker({ open, onClose, onSubmit }: ClimatePickerProps): 
 
   const onConfirm = useCallback(() => {
     if (!canStart) return;
-    onSubmit({ climateId, speciesId, elevationM: highlandEnabled ? elevationM : 0 });
-  }, [canStart, climateId, speciesId, highlandEnabled, elevationM, onSubmit]);
+    onSubmit({ climateId, speciesId, elevationM: highlandEnabled ? elevationM : 0, gameMode });
+  }, [canStart, climateId, speciesId, highlandEnabled, elevationM, gameMode, onSubmit]);
 
   if (!open || !selectedClimate || !effectiveClimate) return null;
 
@@ -469,6 +474,36 @@ export function ClimatePicker({ open, onClose, onSubmit }: ClimatePickerProps): 
                 </div>
               ) : null}
             </div>
+
+            {/* W71 (Phase 4C): New Game+ mode selector. */}
+            <div className="rounded border border-ink bg-parchment-2/40 p-3" data-testid="climate-picker-ngplus">
+              <h3 className="mb-1 text-xs uppercase tracking-wider text-ink-soft">
+                Game Mode ({NEW_GAME_PLUS_MODES.length})
+              </h3>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {NEW_GAME_PLUS_MODES.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setGameMode(m.id)}
+                    aria-pressed={m.id === gameMode}
+                    data-testid={`ngplus-card-${m.id}`}
+                    className={[
+                      'flex w-full flex-col gap-0.5 rounded border p-2 text-left transition-colors',
+                      m.id === gameMode
+                        ? 'border-emerald-500 bg-emerald-500/10'
+                        : 'border-ink bg-parchment hover:border-ink hover:bg-parchment-3',
+                    ].join(' ')}
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <span aria-hidden>{m.icon}</span>
+                      <span className="text-sm font-medium text-ink">{m.name}</span>
+                    </span>
+                    <span className="text-xs text-ink-soft">{m.description}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </section>
         </div>
 
@@ -476,7 +511,7 @@ export function ClimatePicker({ open, onClose, onSubmit }: ClimatePickerProps): 
         <footer className="mt-4 flex items-center justify-between gap-2 border-t border-ink pt-3">
           <p className="text-xs text-ink-soft" data-testid="climate-picker-footer-summary">
             {selectedSpecies
-              ? `Starting: ${selectedClimate.koppenCode} — ${selectedSpecies.name} · fit ${Math.round(computeSpeciesClimateSuitability(selectedSpecies, effectiveClimate) * 100)}%`
+              ? `Starting: ${selectedClimate.koppenCode} — ${selectedSpecies.name} · fit ${Math.round(computeSpeciesClimateSuitability(selectedSpecies, effectiveClimate) * 100)}% · ${NEW_GAME_PLUS_MODES.find((m) => m.id === gameMode)?.name ?? 'Normal'}`
               : 'Select a climate + species to start.'}
           </p>
           <div className="flex gap-2">

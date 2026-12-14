@@ -232,7 +232,14 @@ export function evolveGlobalMarketIndices(
   }
 
   const days = dtSeconds / SECONDS_PER_DAY;
-  const reversion = 1 - Math.pow(1 - PROVISIONAL_MARKET_MEAN_REVERSION_RATE, days);
+  // W71 (Phase 4C): the New Game+ mode's marketVolatilityMultiplier (e.g.
+  // Chaos Mode = 5×) scales the mean-reversion rate — higher volatility means
+  // markets swing faster toward their shifted baselines each tick. Defaults
+  // to 1 (normal). Determinism-safe: no RNG draw, just a scalar on the
+  // reversion rate.
+  const modeMarketVol =
+    (state.world.modeModifiers.marketVolatilityMultiplier as number | undefined) ?? 1;
+  const reversion = 1 - Math.pow(1 - PROVISIONAL_MARKET_MEAN_REVERSION_RATE * modeMarketVol, days);
   const aggregateActivity = aggregateIndustrialActivity(state);
 
   const evolved: Record<string, number> = {};

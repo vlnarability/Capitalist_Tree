@@ -77,7 +77,20 @@ describe('ClimatePicker — climate + species selection', () => {
     fireEvent.click(getByTestId('climate-picker-start'));
     expect(onSubmit).toHaveBeenCalledTimes(1);
     const selection: ClimatePickerSelection = onSubmit.mock.calls[0]![0];
-    expect(selection).toEqual({ climateId: 'climate:bwh', speciesId: 'species:date-palm', elevationM: 0 });
+    expect(selection).toEqual({ climateId: 'climate:bwh', speciesId: 'species:date-palm', elevationM: 0, gameMode: 'ngp:normal' });
+  });
+
+  it('W71: selecting a New Game+ mode passes it through onSubmit', () => {
+    const onSubmit = vi.fn();
+    const { getByTestId } = setup({ onSubmit });
+    fireEvent.click(getByTestId('climate-card-climate:bwh'));
+    fireEvent.click(getByTestId('species-card-species:date-palm'));
+    // Select Hardcore mode.
+    fireEvent.click(getByTestId('ngplus-card-ngp:hardcore'));
+    fireEvent.click(getByTestId('climate-picker-start'));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    const selection: ClimatePickerSelection = onSubmit.mock.calls[0]![0];
+    expect(selection.gameMode).toBe('ngp:hardcore');
   });
 
   it('Cancel calls onClose without submitting', () => {

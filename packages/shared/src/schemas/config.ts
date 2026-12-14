@@ -44,5 +44,13 @@ export const gameConfigSchema = z.object({
   // Optional wall-clock createdAt timestamp (ms). Tests pass an explicit
   // value to stay deterministic; production reads Date.now() ONCE here.
   createdAt: z.number().int().nonnegative().optional(),
+  /**
+   * W71 (Phase 4C): New Game+ mode id. Selects a modifier set from the
+   * content's `NEW_GAME_PLUS_MODES` (e.g. 'ngp:normal', 'ngp:hardcore',
+   * 'ngp:speed-run'). The engine reads this at initialize to apply the
+   * mode's starting-condition overrides + runtime multipliers. Defaults to
+   * 'ngp:normal' for back-compat with pre-W71 saves.
+   */
+  gameMode: z.string().min(1).default('ngp:normal'),
 });
 export type GameConfig = z.infer<typeof gameConfigSchema>;

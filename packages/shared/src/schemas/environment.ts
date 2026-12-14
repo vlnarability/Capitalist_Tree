@@ -337,5 +337,18 @@ export const worldStateSchema = z.object({
    * Defaults to 0 for back-compat.
    */
   elevationM: z.number().nonnegative().max(4000).default(0),
+  /**
+   * W71 (Phase 4C): the active New Game+ mode id (e.g. 'ngp:normal',
+   * 'ngp:hardcore'). Stamped at initialize from `config.gameMode`. Defaults
+   * to 'ngp:normal' for back-compat with pre-W71 saves.
+   */
+  gameMode: z.string().min(1).default('ngp:normal'),
+  /**
+   * W71 (Phase 4C): the resolved mode modifiers (the content's
+   * `NewGamePlusMode.modifications` object, copied at initialize). Storing
+   * the resolved values on state means engine systems can read them without
+   * a content lookup each tick. Defaults to an empty record (normal mode).
+   */
+  modeModifiers: z.record(z.string(), z.unknown()).default({}),
 });
 export type WorldState = z.infer<typeof worldStateSchema>;

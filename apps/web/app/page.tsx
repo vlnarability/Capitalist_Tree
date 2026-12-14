@@ -347,6 +347,7 @@ export default function HomePage(): ReactElement {
         climateId: selection.climateId,
         speciesId: selection.speciesId,
         elevationM: selection.elevationM,
+        gameMode: selection.gameMode,
         createdAt: Date.now(),
       });
     },
