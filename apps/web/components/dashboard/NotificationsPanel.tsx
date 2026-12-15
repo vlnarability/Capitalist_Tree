@@ -104,6 +104,13 @@ export const ACTIONABLE_NOTIFICATION_CODES: ReadonlySet<string> = Object.freeze(
     'offline-clock-tampered',
     'save-corrupt',
     'original-tree-protected',
+    // W72 (Phase 4C) — New Game+ mode loss-condition codes. The engine's
+    // checkModeLossConditions emits these as 'notification' events with
+    // 'critical' severity. Without them in the whitelist, the NotificationsPanel
+    // filters them out and the player never sees the mode-failure message.
+    'mode-time-up',
+    'mode-one-life-over',
+    'mode-stewardship-failed',
   ]),
 );
 
