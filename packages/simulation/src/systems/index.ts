@@ -75,4 +75,5 @@ export * from './automation.js';
 export * from './environment.js';
 export * from './progression.js';
 export * from './events.js';
+export * from './auxiliary.js';
 export * from './stubs.js';
