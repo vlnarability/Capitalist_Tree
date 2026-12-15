@@ -546,9 +546,9 @@ export function initializeState(config: GameConfig): GameState {
         aggregatedIndicators: {
           atmosphericCarbon: 410,
           globalTemperature: startTempC,
-          avgSoilHealth: 1,
-          avgBiodiversity: 0.8,
-          avgForestCoverage: 0.3,
+          avgSoilHealth: startingSoilHealth,
+          avgBiodiversity: startingBiodiversity,
+          avgForestCoverage: startingForestCoverage,
           ecosystemResilience: 0.8,
           speciesExtinctionRate: 0,
         },
