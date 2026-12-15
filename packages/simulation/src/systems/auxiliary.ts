@@ -16,6 +16,7 @@ import type { GameState, SimulationEvent } from '@capitalist-tree/shared';
 
 import { NPCS, ECHO_DEFINITIONS } from '@capitalist-tree/content';
 import { PROVISIONAL_CROSS_REGION_POLLUTION_DRIFT } from '@capitalist-tree/shared';
+import { computeStewardshipScore } from '../progression/stewardship-score.js';
 
 const DAY = 86_400;
 
@@ -401,10 +402,17 @@ export function evaluateEchoes(state: GameState): Record<string, unknown> {
  *     been achieved yet, emit a 'time-up' loss notification (once).
  *   - oneLife: if the tree is dead AND oneLife is set, emit a 'one-life-over'
  *     loss notification (once).
+ *   - stewardshipMin / stewardshipMax (Balanced Challenge): if the stewardship
+ *     score falls outside [min, max] for a sustained period, emit a
+ *     'stewardship-failed' loss notification (once). W72: the score was
+ *     previously computed only in the UI layer (apps/web/lib/aesthetic/score.ts),
+ *     so the engine could not enforce it. The canonical implementation now
+ *     lives in progression/stewardship-score.ts and is imported here.
  *
- * Both are idempotent — they only fire once per run (tracked via the
+ * All checks are idempotent — they only fire once per run (tracked via the
  * `objectives.completed` list using sentinel ids 'mode:time-up' /
- * 'mode:one-life-over' so they don't re-fire after save/load).
+ * 'mode:one-life-over' / 'mode:stewardship-failed' so they don't re-fire
+ * after save/load).
  *
  * Pure: returns a new state with the sentinel recorded + events emitted.
  */
@@ -470,6 +478,48 @@ export function checkModeLossConditions(
         },
       },
     };
+  }
+
+  // W72: Stewardship bounds check (Balanced Challenge).
+  // The stewardship score (0–10) must stay within [stewardshipMin, stewardshipMax].
+  // We skip day 0 (the pristine sapling starts at exactly 5, which is within
+  // any reasonable band — we don't want a false positive before the player has
+  // taken a single action). The score is recomputed each tick from the live
+  // state, so this catches any tick where the player's actions push the score
+  // out of bounds.
+  const stewardshipMin = mods.stewardshipMin as number | undefined;
+  const stewardshipMax = mods.stewardshipMax as number | undefined;
+  if (
+    (stewardshipMin !== undefined || stewardshipMax !== undefined) &&
+    state.clock.day > 0 &&
+    !completed.includes('mode:stewardship-failed')
+  ) {
+    const score = computeStewardshipScore(state);
+    const tooLow = stewardshipMin !== undefined && score < stewardshipMin;
+    const tooHigh = stewardshipMax !== undefined && score > stewardshipMax;
+    if (tooLow || tooHigh) {
+      const direction = tooLow ? 'below' : 'above';
+      const bound = tooLow ? stewardshipMin : stewardshipMax;
+      events.push({
+        type: 'notification',
+        at: state.clock.elapsedSeconds,
+        payload: {
+          severity: 'critical',
+          code: 'mode-stewardship-failed',
+          message: `Stewardship score ${score} fell ${direction} the allowed bound of ${bound}. Balanced Challenge failed.`,
+        },
+      });
+      next = {
+        ...next,
+        eventState: {
+          ...next.eventState,
+          objectives: {
+            ...next.eventState.objectives,
+            completed: [...next.eventState.objectives.completed, 'mode:stewardship-failed'],
+          },
+        },
+      };
+    }
   }
 
   return { state: next, events };

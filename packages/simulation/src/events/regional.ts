@@ -394,18 +394,53 @@ const DEFAULT_REGIONS: readonly RegionState[] = [
  * Seed `eventState.global.regions` with the @provisional default biomes when
  * empty (first EventSystem tick). Idempotent — a non-empty `regions` list is
  * preserved verbatim. Pure: returns a new state.
+ *
+ * W72 (mode-persistence fix): apply the active New Game+ mode's
+ * `startingBiodiversity` / `startingForestCoverage` overrides to ALL regions
+ * when seeding. Pre-fix, the overrides were only applied to the global
+ * `env.biodiversity.index` / `env.forestCoverage` in `initializeState`, but
+ * `aggregateGlobalIndicators` overwrites those every tick with the
+ * population-weighted average of all 9 regions — which were seeded from
+ * DEFAULT_REGIONS with hardcoded values. So Eco (start 0) and Exploit (start
+ * 0.9) both converged to the same ~0.6-0.7 average as Normal within ~30 days.
+ * Applying the overrides to all regions makes the global average start at the
+ * mode value, so the mode's starting condition actually persists until the
+ * player's actions (or passive recovery) shift it.
  */
 export function seedDefaultRegions(state: GameState): GameState {
   if (state.eventState.global.regions.length > 0) {
     return state;
   }
+  // W72: read mode overrides for startingBiodiversity / startingForestCoverage.
+  const mods = state.world.modeModifiers;
+  const modeBio = mods.startingBiodiversity as number | undefined;
+  const modeForest = mods.startingForestCoverage as number | undefined;
+
+  const regions = DEFAULT_REGIONS.map((r) => {
+    const copy = { ...r, climate: { ...r.climate }, pollution: { ...r.pollution } };
+    if (modeBio !== undefined) {
+      copy.biodiversity = Math.max(0, Math.min(1, modeBio));
+    }
+    if (modeForest !== undefined) {
+      copy.forestCoverage = Math.max(0, Math.min(1, modeForest));
+    }
+    return copy;
+  });
+
   return {
     ...state,
     eventState: {
       ...state.eventState,
       global: {
         ...state.eventState.global,
-        regions: DEFAULT_REGIONS.map((r) => ({ ...r, climate: { ...r.climate }, pollution: { ...r.pollution } })),
+        regions,
+        // W72: sync aggregatedIndicators to the mode overrides so the first
+        // tick's display matches before aggregateGlobalIndicators runs.
+        aggregatedIndicators: {
+          ...state.eventState.global.aggregatedIndicators,
+          avgBiodiversity: modeBio !== undefined ? Math.max(0, Math.min(1, modeBio)) : state.eventState.global.aggregatedIndicators.avgBiodiversity,
+          avgForestCoverage: modeForest !== undefined ? Math.max(0, Math.min(1, modeForest)) : state.eventState.global.aggregatedIndicators.avgForestCoverage,
+        },
       },
     },
   };

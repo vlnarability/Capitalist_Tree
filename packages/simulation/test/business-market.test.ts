@@ -167,11 +167,11 @@ describe('clearMarkets — price drift toward supply/demand equilibrium', () => 
     );
     expect(newPrice).toBeGreaterThan(oldPrice);
     expect(newPrice).toBe(540n);
-    // A market-price-changed event was emitted.
+    // W72: clearMarkets no longer emits `market-price-changed` events — the
+    // EconomySystem (slot #6) is the single source. The price STATE is still
+    // updated correctly.
     const ev = priceChangedEvent(result.events, 'market:fertilizer');
-    expect(ev).toBeDefined();
-    expect(ev!.payload.oldPrice).toBe(oldPrice.toString(10));
-    expect(ev!.payload.newPrice).toBe(newPrice.toString(10));
+    expect(ev).toBeUndefined();
   });
 
   it('lowers the price when supply > demand (high supply)', () => {

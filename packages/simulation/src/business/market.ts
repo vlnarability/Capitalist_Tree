@@ -74,7 +74,7 @@ import {
   PROVISIONAL_MARKET_PRICE_LAND,
 } from '@capitalist-tree/shared';
 import { transfer, getBalance, parseAmount, registerAccount } from '../economy/ledger.js';
-import { deriveMarketAccountId, priceMoveIsSignificant } from '../economy/markets.js';
+import { deriveMarketAccountId } from '../economy/markets.js';
 
 /** Transaction categories (free-form strings — NOT Zod enums). */
 const CATEGORY_BUSINESS_MARKET_SALE = 'business-market-sale';
@@ -259,7 +259,18 @@ export function clearMarkets(state: GameState, now: number): ClearMarketsResult 
   }
 
   // 3. Advance each market's clearing price.
-  const events: SimulationEvent[] = [];
+  //    W72 (event-volume fix): clearMarkets NO LONGER emits `market-price-changed`
+  //    events. The EconomySystem (slot #6) runs BEFORE the BusinessSystem
+  //    (slot #8) and already emits `market-price-changed` for every market
+  //    whose price moved ≥0.5%. clearMarkets then applies a SECOND price drift
+  //    on top of the EconomySystem's update, producing a DUPLICATE event per
+  //    market per tick (~9 extra events/tick = ~18 total from markets alone,
+  //    ~22 total with other systems). Since NO consumer reads
+  //    `market-price-changed` events (the UI reads prices directly from state),
+  //    the duplicate emission is pure noise. The price STATE is still updated
+  //    here (the market panel sees the correct drifted price); only the event
+  //    emission is suppressed. The EconomySystem remains the single source of
+  //    `market-price-changed` events.
   const newMarkets: MarketState[] = withMarkets.economy.markets.map((m) => {
     const currentPrice = parseAmount(m.price, 'price');
     // Anchor: the deferred markets drift around their PROVISIONAL base price
@@ -267,31 +278,6 @@ export function clearMarkets(state: GameState, now: number): ClearMarketsResult 
     // (the EconomySystem mean-reverts them via basePriceById).
     const anchor = deferredBasePrice.get(m.id) ?? currentPrice;
     const newPrice = computePriceDrift(m, PROVISIONAL_BUSINESS_MARKET_PRICE_VOLATILITY, anchor);
-    // H1 (event-flood fix): apply the SAME significance guard as
-    // `updateMarkets` (economy/markets.ts — W45). Pre-H1 `clearMarkets` emitted
-    // on a bare `newPrice !== currentPrice`, so high-basePrice markets (land at
-    // 100000) drifting ~1 minor unit per tick (0.001% relative) flooded the
-    // event log with 41.5M events in a long sim — the exact flood W45 diagnosed
-    // + suppressed one layer up in `updateMarkets`, but `clearMarkets` (added
-    // later in P8c) inherited the bare `!==` guard. The price STATE is always
-    // updated (the market panel sees the correct drifted price); the
-    // `market-price-changed` event fires only on a ≥0.5% relative move
-    // (`PROVISIONAL_ECONOMY_MARKET_PRICE_EMIT_REL_THRESHOLD`).
-    if (priceMoveIsSignificant(currentPrice, newPrice)) {
-      events.push({
-        type: 'market-price-changed',
-        at: now,
-        payload: {
-          marketId: m.id,
-          commodityId: m.commodityId,
-          oldPrice: currentPrice.toString(10),
-          newPrice: newPrice.toString(10),
-          supply: m.supply,
-          demand: m.demand,
-          inflationIndexAfter: withMarkets.economy.inflationIndex,
-        },
-      });
-    }
     return {
       ...m,
       price: newPrice.toString(10),
@@ -309,7 +295,7 @@ export function clearMarkets(state: GameState, now: number): ClearMarketsResult 
     },
   };
 
-  return { state: newState, events };
+  return { state: newState, events: [] };
 }
 
 /** Parameters for `executeMarketTransaction`. */

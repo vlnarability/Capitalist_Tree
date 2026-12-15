@@ -59,3 +59,4 @@ export * from './prestige.js';
 export * from './genetics.js';
 export * from './trait-effects.js';
 export * from './actions.js';
+export * from './stewardship-score.js';
