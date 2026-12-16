@@ -78,7 +78,7 @@
  * `commitSimState`).
  */
 import { create } from 'zustand';
-import { engine, OBJECTIVE_IDS, drainPendingIssuances, deriveIssuancePolicy } from '@capitalist-tree/simulation';
+import { engine, OBJECTIVE_IDS, drainPendingIssuances, deriveIssuancePolicy, checkModeLossConditions } from '@capitalist-tree/simulation';
 import type { ObjectiveId } from '@capitalist-tree/simulation';
 import type {
   GameAction,
@@ -639,6 +639,21 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       );
       result = { state: drained.state, events: [...result.events, ...drained.events] };
     }
+    // W72: check New Game+ mode loss conditions SYNCHRONOUSLY after the action.
+    // The EventSystem's checkModeLossConditions only runs inside engine.advance()
+    // (the rAF tick loop), but by the time the next tick fires, the BiologySystem
+    // has regrown leaves and the stewardship score may have recovered above the
+    // mode's bounds. Checking here (right after the action, before any regrowth)
+    // ensures the mode-failure notification fires when the player's action
+    // actually pushed the score out of bounds — matching what they see on screen.
+    const modeLossResult = checkModeLossConditions(result.state);
+    if (modeLossResult.events.length > 0) {
+      result = {
+        state: modeLossResult.state,
+        events: [...result.events, ...modeLossResult.events],
+      };
+    }
+
     set({
       simState: result.state,
       events: appendBounded(get().events, result.events, PROVISIONAL_UI_MAX_EVENT_LOG),

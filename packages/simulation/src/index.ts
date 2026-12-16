@@ -39,6 +39,11 @@ export {
   progressionSystem,
   eventSystem,
 } from './systems/index.js';
+// W72: checkModeLossConditions is called by the UI store's dispatch function
+// after each player action (not just during engine.advance()) so mode-failure
+// notifications fire when the player's action actually pushes the score out
+// of bounds, before the BiologySystem regrows leaves on the next tick.
+export { checkModeLossConditions } from './systems/index.js';
 export { schedule, due, cancel } from './events/index.js';
 export { dispatch, actionHandlers, type ActionListener } from './actions/index.js';
 export { type Storage, InMemoryStorage } from './persistence/index.js';
